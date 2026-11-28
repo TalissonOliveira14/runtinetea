@@ -16,7 +16,7 @@
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Permissions-Policy", "value": "microphone=(), camera=(), geolocation=()" }
+        { "key": "Permissions-Policy", "value": "microphone=(self), camera=(self), geolocation=()" }
       ]
     }
   ]

@@ -1,0 +1,163 @@
+<div class="wrap" role="dialog" aria-label="Cantinho da risada">
+  <div class="top">
+    @if (mode() !== 'menu') {
+      <button class="nav" aria-label="Voltar" (click)="back()">⬅️</button>
+    } @else {
+      <span></span>
+    }
+    <div class="ttl">🤪 Cantinho da Risada</div>
+    <button class="nav" aria-label="Fechar" (click)="close()">✖️</button>
+  </div>
+
+  @switch (mode()) {
+    @case ('menu') {
+      <div class="menu">
+        @for (t of tiles; track t.mode) {
+          <button class="tile" [attr.aria-label]="t.label" (click)="open(t.mode)">
+            <span class="ic">{{ t.icon }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    @case ('balloon') {
+      <div class="stage balloon" (pointerdown)="tapBalloon()">
+        @if (!popped()) {
+          <div class="obj" data-nohear [class.pump]="pump()" [class.tremble]="taps() === 4" [style.--s]="1 + taps() * 0.32">{{ balloons[bIdx()] }}</div>
+        }
+        @for (p of parts(); track p.id) {
+          <span class="part" [style.--dx]="p.dx + 'vmin'" [style.--dy]="p.dy + 'vmin'" [style.--rot]="p.rot + 'deg'" [style.animation-delay.s]="p.delay">{{ p.e }}</span>
+        }
+        <div class="dots">
+          @for (n of [1, 2, 3, 4, 5]; track n) {
+            <i [class.on]="taps() >= n"></i>
+          }
+        </div>
+      </div>
+    }
+
+    @case ('toon') {
+      <div class="stage toon">
+        @for (t of toons; track t.id) {
+          <button class="toonbtn" [attr.aria-label]="t.id" data-nohear (pointerdown)="tapToon(t)">
+            <span class="em" [class]="'em ' + (toonFx()[t.id] || '')">{{ toonFace()[t.id] ? t.alt : t.e }}</span>
+          </button>
+        }
+        <div class="floor"></div>
+      </div>
+    }
+
+    @case ('rain') {
+      <div class="stage rain" (pointerdown)="rain(6)">
+        @for (d of drops(); track d.id) {
+          <span class="drop" [class.landed]="d.landed" [style.left.%]="d.x" [style.--dur]="d.dur + 's'" [style.--rot]="d.rot + 'deg'">{{ d.e }}</span>
+        }
+        <button class="more" aria-label="Mais chuva" data-nohear (pointerdown)="$event.stopPropagation(); rain(12)">🌧️</button>
+        <div class="floor"></div>
+      </div>
+    }
+
+    @case ('chaos') {
+      <div class="stage chaos" [class.shake]="shaking()" [class.upside]="shaking()">
+        <div class="row">
+          @for (e of chaosItems; track $index) {
+            <span class="ci" [class.fall]="chaos()" [style.--dx]="chaosVars[$index].dx + 'vmin'" [style.--dy]="chaosVars[$index].dy + 'px'" [style.--rot]="chaosVars[$index].rot + 'deg'">{{ e }}</span>
+          }
+        </div>
+        <button class="big" aria-label="Botão do caos" data-nohear (pointerdown)="pressChaos()">{{ chaos() ? '😇' : '🤪' }}</button>
+      </div>
+    }
+
+    @case ('mirror') {
+      <div class="stage mirror">
+        @switch (camState()) {
+          @case ('on') {
+            <div class="vidbox" #host (pointerdown)="nextEffect()" (pointermove)="dragMove($event, host)" (pointerup)="dragEnd()">
+              <video #video class="vid" [class]="'vid fx-' + effects[fxIdx()]" playsinline muted></video>
+              @for (s of stickers(); track s.id) {
+                <span class="stk" [style.left.%]="s.x" [style.top.%]="s.y" (pointerdown)="dragStart($event, s.id)">{{ s.e }}</span>
+              }
+            </div>
+            <div class="tray">
+              @for (e of stickerTray; track e) {
+                <button [attr.aria-label]="'Colocar ' + e" data-nohear (click)="addSticker(e)">{{ e }}</button>
+              }
+              <button aria-label="Tirar tudo" data-nohear (click)="clearStickers()">🗑️</button>
+            </div>
+          }
+          @case ('starting') {
+            <div class="msg">📷 ...</div>
+          }
+          @case ('error') {
+            <div class="msg">🚫📷<br /><small>A câmera não abriu. Peça ajuda a um adulto para permitir a câmera no navegador.</small></div>
+          }
+          @default {
+            <button class="big blue" aria-label="Abrir a câmera" (click)="startCamera()">📷</button>
+          }
+        }
+        <svg width="0" height="0" aria-hidden="true">
+          <filter id="laughWobble">
+            <feTurbulence type="turbulence" baseFrequency="0.012 0.02" numOctaves="2" result="t">
+              <animate attributeName="baseFrequency" dur="3s" values="0.012 0.02;0.02 0.012;0.012 0.02" repeatCount="indefinite" />
+            </feTurbulence>
+            <feDisplacementMap in="SourceGraphic" in2="t" scale="46" />
+          </filter>
+        </svg>
+      </div>
+    }
+
+    @case ('banda') {
+      <div class="stage banda">
+        <div class="status">
+          @switch (bPhase()) {
+            @case ('watch') { 👀 }
+            @case ('repeat') { 👆 }
+            @case ('win') { 🎉 }
+            @default { 🎵 }
+          }
+        </div>
+        <div class="zoo">
+          @for (a of animals; track a.n; let i = $index) {
+            <button class="an" [class.lit]="lit() === i" [class.bnc]="bounce() === i" data-nohear [attr.aria-label]="a.n" (pointerdown)="tapAnimal(i)">{{ a.e }}</button>
+          }
+        </div>
+        @if (bPhase() === 'free') {
+          <button class="big blue play" aria-label="Imitar" (click)="startBand()">▶</button>
+        }
+      </div>
+    }
+
+    @case ('echo') {
+      <div class="stage echo">
+        @switch (echoState()) {
+          @case ('off') {
+            <button class="big blue" aria-label="Ligar o microfone" (click)="startEcho()">🎤</button>
+          }
+          @case ('starting') {
+            <div class="msg">🎤 ...</div>
+          }
+          @case ('error') {
+            <div class="msg">🚫🎤<br /><small>O microfone não abriu. Peça ajuda a um adulto para permitir o microfone no navegador.</small></div>
+          }
+          @default {
+            <div class="mon" [class.talk]="echoState() === 'playing'" [class.listen]="echoState() === 'recording'">
+              {{ curVoice().e }}
+            </div>
+            <div class="meter">
+              @for (n of [1, 2, 3, 4, 5]; track n) {
+                <i [class.on]="meter() >= n"></i>
+              }
+            </div>
+            <div class="hint">🗣️ ➜ {{ curVoice().e }}</div>
+            <div class="voices">
+              <button [class.on]="voiceChoice() === 'sorte'" data-nohear aria-label="Surpresa" (click)="voiceChoice.set('sorte')">🎲</button>
+              @for (v of voices; track v.id) {
+                <button [class.on]="voiceChoice() === v.id" data-nohear [attr.aria-label]="v.n" (click)="voiceChoice.set(v.id)">{{ v.e }}</button>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+  }
+</div>

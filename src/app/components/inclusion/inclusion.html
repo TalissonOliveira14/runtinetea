@@ -1,0 +1,20 @@
+<div class="wrap" role="dialog" aria-label="Somos todos diferentes">
+  <div class="top">
+    <div class="ttl">🌈 Somos todos diferentes</div>
+    <button class="x" data-nohear aria-label="Fechar" (click)="close()">✖</button>
+  </div>
+  <div class="card">
+    <div class="ic" [class.rainbow]="sel().rainbow">{{ sel().icon }}</div>
+    <h3>{{ sel().name }}</h3>
+    <p class="kids">{{ sel().kids }}</p>
+    <p class="adults">👨‍👩‍👧 Para os adultos: {{ sel().adults }}</p>
+  </div>
+  <div class="grid">
+    @for (s of symbols; track s.id) {
+      <button data-nohear [class.on]="sel().id === s.id" [attr.aria-label]="s.name" (click)="pick(s)">
+        <span [class.rainbow]="s.rainbow">{{ s.icon }}</span>
+        <small>{{ s.name }}</small>
+      </button>
+    }
+  </div>
+</div>

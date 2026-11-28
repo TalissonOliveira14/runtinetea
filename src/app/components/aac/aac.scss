@@ -1,0 +1,11 @@
+:host { position: fixed; inset: 0; z-index: 90; display: block; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; user-select: none; -webkit-user-select: none; }
+.wrap { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(160deg, #dbeafe, #e0e7ff 60%, #fae8ff); overflow-y: auto; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.ttl { font-weight: 900; color: #4f46e5; font-size: 1.15rem; }
+.x { width: 52px; height: 52px; border: none; border-radius: 50%; background: #fff; font-size: 1.3rem; box-shadow: 0 4px 0 #a5b4fc; cursor: pointer; }
+.said { min-height: 92px; border-radius: 22px; background: #fff; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 14px; box-shadow: 0 5px 0 #c7d2fe; text-align: center; b { font-size: clamp(1.2rem, 4.6vmin, 2rem); color: #1e293b; } .big { font-size: clamp(54px, 13vmin, 92px); } .hintt { color: #64748b; font-weight: 700; } &.on { background: #fef9c3; box-shadow: 0 5px 0 #facc15; animation: pop 0.25s ease; } }
+.tabs { display: flex; gap: 8px; button { flex: 1; border: none; border-radius: 18px; padding: 8px 4px; background: #fff; display: grid; justify-items: center; font-family: inherit; cursor: pointer; box-shadow: 0 4px 0 #c7d2fe; span { font-size: 1.8rem; } small { font-weight: 800; color: #475569; } &.on { background: #6366f1; box-shadow: 0 4px 0 #4338ca; small { color: #fff; } } } }
+.grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(40%, 150px), 1fr)); grid-auto-rows: minmax(110px, 1fr); gap: 10px; align-content: start; }
+.tile { border: none; border-radius: 24px; background: #fff; display: grid; place-items: center; align-content: center; gap: 2px; font-family: inherit; cursor: pointer; box-shadow: 0 6px 0 #c4b5fd; &:active { transform: translateY(4px); box-shadow: 0 2px 0 #c4b5fd; background: #f5f3ff; } .em { font-size: clamp(48px, 12vmin, 88px); line-height: 1.1; } small { font-weight: 900; color: #334155; font-size: clamp(0.95rem, 3vmin, 1.25rem); } }
+@keyframes pop { from { transform: scale(0.95); } }
+@media (prefers-reduced-motion: reduce) { .said.on { animation: none; } }

@@ -44,10 +44,8 @@ export const HOME_ACTIONS: Partial<Record<ActionId, Action>> = {
       if (p > 0.2) c.once('w', () => c.audio.sfx('whoosh'));
       if (p > 0.45)
         c.once('color', () => {
-          const palette = [0xef4444, 0x22c55e, 0xfacc15, 0xa855f7, 0xf97316, 0xec4899, 0x06b6d4];
-          c.recolorTop(palette[Math.floor(Math.random() * palette.length)]);
+          c.setOutfit(c.outfit ?? 'uniforme'); // troca de roupa de verdade, com mágica
           c.fx.sparkle(c.at(0, 0.6, 0.1), 30);
-          c.audio.sfx('sparkle');
         });
       if (p > 0.88)
         c.once('close', () => {

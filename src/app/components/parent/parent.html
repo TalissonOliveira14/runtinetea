@@ -1,0 +1,312 @@
+<div class="wrap" role="dialog" aria-label="Painel dos pais">
+  <div class="card" [class.shake]="shake()" (pointerdown)="touch()" (keydown)="touch()">
+    <header>
+      <h2>🔐 Painel dos pais</h2>
+      <button class="x" aria-label="Fechar" (click)="close()">✖</button>
+    </header>
+    @if (view() === 'panel') {
+      <div class="session">
+        <span>🔓 Perfil dos pais ativo{{ progress.parent() ? ': ' + progress.parent()!.name : '' }}</span>
+        <button class="out" (click)="logout()">🚪 Sair do perfil dos pais</button>
+      </div>
+    }
+
+    @switch (view()) {
+      <!-- ------------------------------------------------ CADASTRO -->
+      @case ('register') {
+        <p class="lead">Faça o seu cadastro para proteger o painel com um PIN e cuidar do progresso das crianças. Os dados ficam só neste aparelho.</p>
+        <label>Seu nome
+          <input type="text" autocomplete="name" [value]="rName()" (input)="type(rName, $event, 40)" />
+        </label>
+        <label>Seu e-mail
+          <input type="email" autocomplete="email" inputmode="email" [value]="rEmail()" (input)="type(rEmail, $event, 80)" />
+        </label>
+        <div class="two">
+          <label>PIN (4 números)
+            <input type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" [value]="rPin()" (input)="type(rPin, $event, 4)" />
+          </label>
+          <label>Repita o PIN
+            <input type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" [value]="rPin2()" (input)="type(rPin2, $event, 4)" />
+          </label>
+        </div>
+        <label class="chk">
+          <input type="checkbox" [checked]="rConsent()" (change)="rConsent.set($any($event.target).checked)" />
+          <span>Sou o pai, a mãe ou responsável, tenho 18 anos ou mais e aceito os <a href="#" (click)="$event.preventDefault(); legalOpen.set(!legalOpen())">Termos e a Política de Privacidade</a>.</span>
+        </label>
+        <label class="chk">
+          <input type="checkbox" [checked]="rNews()" (change)="rNews.set($any($event.target).checked)" />
+          <span>Quero receber novidades do jogo (opcional).</span>
+        </label>
+        @if (legalOpen()) {
+          <div class="legal">
+            @for (s of terms; track s.title) { <h4>{{ s.title }}</h4><p>{{ s.text }}</p> }
+            @for (s of privacy; track s.title) { <h4>{{ s.title }}</h4><p>{{ s.text }}</p> }
+          </div>
+        }
+        @if (msg()) { <p class="err">{{ msg() }}</p> }
+        <button class="go" (click)="register()">✅ Criar cadastro</button>
+      }
+
+      <!-- ------------------------------------------------ PIN -->
+      @case ('gate') {
+        <p class="lead">Digite o PIN dos pais.</p>
+        <div class="pins">
+          @for (n of [0, 1, 2, 3]; track n) { <i [class.on]="pin().length > n"></i> }
+        </div>
+        @if (msg()) { <p class="err">{{ msg() }}</p> }
+        <div class="pad">
+          @for (d of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track d) {
+            <button (click)="key(d)">{{ d }}</button>
+          }
+          <button class="ghost" (click)="close()" aria-label="Sair">↩</button>
+          <button (click)="key('0')">0</button>
+          <button class="ghost" (click)="back()" aria-label="Apagar">⌫</button>
+        </div>
+        <button class="link" (click)="view.set('forgot'); msg.set('')">Esqueci o PIN</button>
+      }
+
+      @case ('forgot') {
+        <p class="lead">Como o cadastro fica só neste aparelho, não dá para mandar o PIN por e-mail. Digite o e-mail do cadastro para criar um PIN novo (as crianças e o progresso continuam).</p>
+        <label>E-mail do cadastro
+          <input type="email" [value]="forgotEmail()" (input)="type(forgotEmail, $event, 80)" />
+        </label>
+        @if (msg()) { <p class="err">{{ msg() }}</p> }
+        <button class="go" (click)="forgot()">Criar novo PIN</button>
+        <button class="link" (click)="view.set('gate'); msg.set('')">Voltar</button>
+      }
+
+      @case ('consent') {
+        <p class="lead">Os termos e a política de privacidade foram atualizados (agora existe a conta Google e as salas online, que são opcionais). Leia e aceite para continuar.</p>
+        <div class="legal">
+          @for (s of privacy; track s.title) { <h4>{{ s.title }}</h4><p>{{ s.text }}</p> }
+          @for (s of terms; track s.title) { <h4>{{ s.title }}</h4><p>{{ s.text }}</p> }
+        </div>
+        <button class="go" (click)="acceptLegal()">✅ Li e aceito</button>
+      }
+
+      <!-- ------------------------------------------------ PAINEL -->
+      @case ('panel') {
+        <nav class="tabs">
+          <button [class.on]="tab() === 'kids'" (click)="tab.set('kids'); ok.set(''); msg.set('')">👧 Crianças</button>
+          <button [class.on]="tab() === 'week'" (click)="tab.set('week'); ok.set(''); msg.set('')">📅 Semana</button>
+          <button [class.on]="tab() === 'report'" (click)="tab.set('report'); ok.set(''); msg.set('')">📊 Relatório</button>
+          <button [class.on]="tab() === 'science'" (click)="tab.set('science'); ok.set(''); msg.set('')">🔬 Ciência</button>
+          <button [class.on]="tab() === 'cloud'" (click)="tab.set('cloud'); ok.set(''); msg.set('')">☁️ Nuvem e sala</button>
+          <button [class.on]="tab() === 'account'" (click)="tab.set('account'); ok.set(''); msg.set('')">👤 Cadastro</button>
+          <button [class.on]="tab() === 'plan'" (click)="tab.set('plan'); ok.set(''); msg.set('')">⭐ Plano</button>
+          <button [class.on]="tab() === 'privacy'" (click)="tab.set('privacy'); ok.set(''); msg.set('')">🛡️ Privacidade</button>
+        </nav>
+        @if (ok()) { <p class="okmsg">{{ ok() }}</p> }
+        @if (msg()) { <p class="err">{{ msg() }}</p> }
+
+        @switch (tab()) {
+          @case ('kids') {
+            <div class="list">
+              @for (c of progress.children(); track c.id) {
+                <div class="kid" [class.active]="c.id === progress.activeId()">
+                  <div class="av">{{ c.profile.avatar === 'menina' ? '👧' : '👦' }}</div>
+                  <div class="info">
+                    @if (renaming() === c.id) {
+                      <input type="text" [value]="renameText()" (input)="type(renameText, $event, 20)" (keydown.enter)="saveRename()" />
+                    } @else {
+                      <b>{{ c.name }}</b>
+                    }
+                    <small>⭐ {{ stars(c) }} estrelas @if (c.id === progress.activeId()) { · jogando agora }</small>
+                    <div class="bandrow">
+                      @for (b of bands; track b.id) {
+                        <button [class.on]="c.profile.ageBand === b.id" (click)="setBand(c, b.id)" [attr.aria-label]="b.label">{{ b.icon }} {{ b.label }}</button>
+                      }
+                    </div>
+                  </div>
+                  <div class="acts">
+                    <button (click)="playAs(c)">▶ Jogar</button>
+                    @if (renaming() === c.id) {
+                      <button (click)="saveRename()">💾</button>
+                    } @else {
+                      <button (click)="startRename(c)" aria-label="Mudar o nome">✏️</button>
+                    }
+                    <button class="warn" (click)="resetChild(c)">{{ confirm() === 'reset:' + c.id ? 'Toque de novo para recomeçar' : '🔄 Recomeçar fases' }}</button>
+                    <button class="danger" (click)="deleteChild(c)">{{ confirm() === 'del:' + c.id ? 'Toque de novo para apagar' : '🗑️' }}</button>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="add">
+              <h3>➕ Nova criança</h3>
+              <div class="two">
+                <input type="text" placeholder="Nome ou apelido" [value]="newName()" (input)="type(newName, $event, 20)" (keydown.enter)="addChild()" />
+                <div class="gender">
+                  <button [class.on]="newAvatar() === 'menino'" (click)="newAvatar.set('menino')">👦</button>
+                  <button [class.on]="newAvatar() === 'menina'" (click)="newAvatar.set('menina')">👧</button>
+                </div>
+              </div>
+              <div class="bandrow">
+                @for (b of bands; track b.id) {
+                  <button [class.on]="newBand() === b.id" (click)="newBand.set(b.id)">{{ b.icon }} {{ b.label }}</button>
+                }
+              </div>
+              <p class="hintsm">A faixa de idade ajusta a ajuda, a velocidade da voz e os desafios. Dá para mudar depois.</p>
+              <button class="go" (click)="addChild()">Adicionar</button>
+            </div>
+            @if (progress.children().length > 1) {
+              <button class="warn wide" (click)="resetAll()">{{ confirm() === 'resetAll' ? 'Toque de novo para recomeçar TODAS as fases de TODAS as crianças' : '🔄 Recomeçar as fases de todas as crianças' }}</button>
+            }
+          }
+
+          @case ('week') {
+            <p class="lead">A semana de <b>{{ progress.activeName() }}</b>, bem explícita. Marque o que acontece em cada dia: aparece no mapa ("Hoje" e "Amanhã"), na agenda e na fase "Ontem, hoje e amanhã". Sem marcar nada, segunda a sexta é escola e sábado e domingo são descanso.</p>
+            <div class="wk">
+              @for (d of weekDays; track d) {
+                <div class="wkd">
+                  <div class="wkh"><b>{{ dayNames[d] }}</b><span>{{ dayItems(d).join(' ') }}</span><button class="ghostb" (click)="resetDay(d)">padrão</button></div>
+                  <div class="wka">
+                    @for (a of activities; track a.e) {
+                      <button [class.on]="has(d, a.e)" (click)="toggleAct(d, a.e)" [attr.aria-label]="a.n" [attr.title]="a.n">{{ a.e }}</button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          @case ('report') {
+            <p class="lead">Relatório de {{ progress.activeName() }}. Dá para copiar e levar para a terapeuta ou a escola.</p>
+            <pre class="report">{{ report() }}</pre>
+            <button class="go" (click)="copyReport()">{{ copied() ? '✔ Copiado' : '📋 Copiar relatório' }}</button>
+          }
+
+          @case ('science') {
+            <p class="lead">O jogo usa práticas com evidência científica para crianças autistas. Veja o que é cada uma e onde aparece no jogo.</p>
+            <div class="ev">
+              @for (e of evidence; track e.practice) {
+                <div class="evi">
+                  <b>{{ e.practice }}</b>
+                  <p>{{ e.what }}</p>
+                  <small>🎮 No jogo: {{ e.inGame }}</small>
+                </div>
+              }
+            </div>
+            <h4 class="sub2">Importante</h4>
+            <ul class="cav">@for (c of caveats; track c) { <li>{{ c }}</li> }</ul>
+            <h4 class="sub2">Direitos e apoio no Brasil</h4>
+            <ul class="cav">
+              <li>Lei 12.764/2012 (Lei Berenice Piana): a pessoa com transtorno do espectro autista é considerada pessoa com deficiência para todos os efeitos legais.</li>
+              <li>Lei 13.977/2020 (Lei Romeo Mion): criou a Carteira de Identificação da Pessoa com TEA (Ciptea).</li>
+              <li>Lei 14.624/2023: cordão de fita com girassóis para identificar deficiências ocultas (uso opcional).</li>
+              <li>Confira os detalhes e os procedimentos atuais com a prefeitura, o SUS ou um profissional, porque as regras podem mudar.</li>
+            </ul>
+            <h4 class="sub2">Fontes</h4>
+            <ul class="src">
+              @for (s of sources; track s.url) {
+                <li><a [href]="s.url" target="_blank" rel="noopener noreferrer">{{ s.title }}</a><br /><small>{{ s.note }}</small></li>
+              }
+            </ul>
+          }
+
+          @case ('cloud') {
+            @if (!cloud.enabled) {
+              <p class="lead">A nuvem está desligada nesta versão. Para ligar o login com o Google e as salas online, preencha o arquivo <code>cloud-config.ts</code> (passo a passo em <code>docs/SUPABASE.md</code>). Enquanto isso, o jogo funciona normalmente, só neste aparelho.</p>
+            } @else if (!cloud.user()) {
+              <p class="lead">Entre com a sua conta Google para guardar as crianças e o progresso na nuvem (e usar em outros aparelhos) e para criar salas online. <b>Só os pais entram.</b> A criança nunca tem conta.</p>
+              <button class="go" (click)="cloud.loginGoogle()">Entrar com Google</button>
+              @if (cloud.message()) { <p class="err">{{ cloud.message() }}</p> }
+            } @else {
+              <div class="box">
+                <p><b>{{ cloud.user()!.name }}</b><br />{{ cloud.user()!.email }}</p>
+                <small>
+                  @switch (cloud.status()) {
+                    @case ('syncing') { Salvando na nuvem… }
+                    @case ('ok') { ✅ Dados salvos na nuvem }
+                    @case ('error') { ⚠️ {{ cloud.message() || 'Erro ao salvar na nuvem' }} }
+                    @default { Conectado }
+                  }
+                </small>
+              </div>
+              <div class="two">
+                <button class="warn wide" (click)="cloud.sync()">🔄 Sincronizar agora</button>
+                <button class="warn wide" (click)="cloud.logout()">Sair da conta Google</button>
+              </div>
+              <button class="danger wide" (click)="deleteCloud()">{{ confirm() === 'delCloud' ? 'Toque de novo para apagar da nuvem' : '🗑️ Apagar os meus dados da nuvem' }}</button>
+
+              <h4 class="sub2">🌐 Sala online</h4>
+              <p class="lead">Crianças em aparelhos diferentes se veem e se falam por figuras e emojis, cada uma na sua rotina. A sala só abre por código. Quem joga é <b>{{ progress.activeName() }}</b>.</p>
+              @if (room.connected()) {
+                <div class="roomcode">
+                  <span>{{ room.code() }}</span>
+                  <button class="warn" (click)="copyCode()">{{ copiedCode() ? '✔ Copiado' : '📋 Copiar código' }}</button>
+                </div>
+                <div class="list">
+                  @for (m of room.members(); track m.key) {
+                    <div class="kid">
+                      <div class="av">{{ m.avatar === 'menina' ? '👧' : '👦' }}</div>
+                      <div class="info"><b>{{ m.name }}</b><small>{{ m.icon }} {{ m.lv }}</small></div>
+                      <div class="acts"><button (click)="room.toggleMute(m.name)">{{ room.muted().includes(m.name) ? '🔊 Ouvir de novo' : '🔇 Silenciar' }}</button></div>
+                    </div>
+                  }
+                </div>
+                <label class="chk">
+                  <input type="checkbox" [checked]="room.textAllowed()" (change)="room.textAllowed.set($any($event.target).checked)" />
+                  <span>Permitir mensagens de texto (desligado é mais seguro: só figuras e emojis). Links, e-mails e telefones são bloqueados.</span>
+                </label>
+                <button class="danger wide" (click)="room.leave()">🚪 Sair da sala</button>
+              } @else {
+                <button class="go" (click)="createRoom()">➕ Criar sala</button>
+                <div class="two">
+                  <input type="text" placeholder="Código (ex.: GATO-472)" [value]="joinCode()" (input)="type(joinCode, $event, 12)" (keydown.enter)="joinRoom()" />
+                  <button class="warn wide" (click)="joinRoom()">Entrar na sala</button>
+                </div>
+                <p class="hintsm">A sala fecha sozinha depois de 4 horas. Combine o código só com famílias que você conhece.</p>
+              }
+            }
+          }
+
+          @case ('account') {
+            @if (progress.parent(); as p) {
+              <div class="box">
+                <p><b>{{ p.name }}</b><br />{{ p.email }}</p>
+                <small>Cadastro feito em {{ p.createdAt | date: 'dd/MM/yyyy' }}. Os dados ficam só neste aparelho.</small>
+              </div>
+              <label class="chk">
+                <input type="checkbox" [checked]="p.wantsNews" (change)="progress.setWantsNews($any($event.target).checked)" />
+                <span>Quero receber novidades do jogo.</span>
+              </label>
+              <label>Trocar o PIN (4 números)
+                <input type="password" inputmode="numeric" maxlength="4" [value]="newPin()" (input)="type(newPin, $event, 4)" />
+              </label>
+              <button class="go" (click)="changePin()">Trocar PIN</button>
+              <button class="danger wide" (click)="deleteAccount()">{{ confirm() === 'delAcc' ? 'Toque de novo para apagar o cadastro' : '🗑️ Apagar o meu cadastro' }}</button>
+            }
+          }
+
+          @case ('plan') {
+            <p class="lead">{{ planSvc.billingOn ? 'Escolha o plano da família.' : 'Hoje o jogo é totalmente gratuito. Nada será cobrado.' }}</p>
+            <div class="plans">
+              @for (pl of plans; track pl.id) {
+                <div class="plan" [class.cur]="pl.id === progress.plan().tier">
+                  <h3>{{ pl.name }}</h3>
+                  <div class="price">{{ pl.price }}</div>
+                  <ul>@for (x of pl.perks; track x) { <li>{{ x }}</li> }</ul>
+                  @if (pl.id === progress.plan().tier) { <span class="tag">Seu plano</span> }
+                </div>
+              }
+            </div>
+            <label class="chk">
+              <input type="checkbox" [checked]="progress.plan().waitlist" (change)="progress.setWaitlist($any($event.target).checked)" />
+              <span>Quero ser avisado(a) quando existir um plano pago (sem compromisso).</span>
+            </label>
+          }
+
+          @case ('privacy') {
+            <div class="legal">
+              @for (s of privacy; track s.title) { <h4>{{ s.title }}</h4><p>{{ s.text }}</p> }
+              @for (s of terms; track s.title) { <h4>{{ s.title }}</h4><p>{{ s.text }}</p> }
+            </div>
+            <button class="go" (click)="exportData()">⬇️ Baixar os meus dados</button>
+            <button class="danger wide" (click)="wipeDevice()">{{ confirm() === 'wipe' ? 'Toque de novo: isso apaga TUDO deste aparelho' : '🗑️ Apagar todos os dados deste aparelho' }}</button>
+            <small class="ver">{{ cfg.appName }} · textos legais v{{ cfg.legalVersion }}</small>
+          }
+        }
+      }
+    }
+  </div>
+</div>

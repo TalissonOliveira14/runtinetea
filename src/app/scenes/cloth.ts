@@ -97,9 +97,9 @@ export class ClothBlanket {
 
     // bolo amontoado na beirada da cama
     if (p.pile > 0) {
-      const hx = 1.05 + x0 * 0.38 + 0.08 * Math.sin(z0 * 7);
-      const hz = 0.45 + z0 * 0.38 + 0.08 * Math.cos(x0 * 6);
-      let hy = 0.15 + 0.3 * Math.abs(Math.sin(x0 * 5.5 + z0 * 4.2)) + 0.12 * Math.cos(z0 * 9);
+      const hx = 1.05 + x0 * 0.38 + 0.03 * Math.sin(z0 * 4);
+      const hz = 0.45 + z0 * 0.38 + 0.03 * Math.cos(x0 * 3);
+      let hy = 0.2 + 0.16 * (0.5 + 0.5 * Math.sin(x0 * 3.1 + z0 * 2.6)) + 0.05 * Math.cos(z0 * 4.5); // montinho redondo, sem pontas
       if (hx > 1.2) hy -= Math.min(0.75, (hx - 1.2) * 1.4); // parte pendurada para fora da cama
       x = lerp(x, hx, p.pile);
       y = lerp(y, hy, p.pile);

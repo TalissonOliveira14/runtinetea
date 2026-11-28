@@ -6,11 +6,17 @@
     @case ('map') { <app-map /> }
     @case ('story') { <app-story /> }
     @case ('play') {
-      <app-hud />
-      <app-joystick />
+      @if (routine.bedtime().open) {
+        <app-bedtime />
+      } @else {
+        <app-hud />
+        <app-joystick />
+      }
     }
     @case ('end') { <app-level-end /> }
   }
+
+  @if (routine.gag()) { <app-gag /> }
 
   <!-- Aparecem por cima de qualquer tela -->
   @if (routine.calmOpen()) { <app-calm /> }

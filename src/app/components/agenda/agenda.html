@@ -1,0 +1,40 @@
+<div class="wrap" role="dialog" aria-label="Minha agenda">
+  <div class="top">
+    <div class="ttl">📋 Minha agenda</div>
+    <button class="x" data-nohear aria-label="Fechar" (click)="close()">✖</button>
+  </div>
+
+  @if (nowIndex >= 0) {
+    <div class="fn">
+      <button class="now" (click)="play(nowIndex)" [attr.aria-label]="'Agora: ' + fam(ROOMS_NAME(nowIndex))">
+        <small>AGORA</small>
+        <span class="ic">{{ ROOMS_ICON(nowIndex) }}</span>
+        <b>{{ fam(ROOMS_NAME(nowIndex)) }}</b>
+      </button>
+      @if (next >= 0) {
+        <button class="later" (click)="play(next)" [attr.aria-label]="'Depois: ' + fam(ROOMS_NAME(next))">
+          <small>DEPOIS</small>
+          <span class="ic">{{ ROOMS_ICON(next) }}</span>
+          <b>{{ fam(ROOMS_NAME(next)) }}</b>
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="allDone">🎉 Você fez todas as fases!</div>
+  }
+
+  <div class="list">
+    @for (w of worlds; track w.id) {
+      <h3>{{ w.icon }} {{ fam(w.name) }}</h3>
+      <div class="row">
+        @for (x of w.rooms; track x.r.id) {
+          <button class="lv" [class.ok]="done(x.r.id)" [class.cur]="x.i === nowIndex" [class.lock]="!unlocked(x.i)" [disabled]="!unlocked(x.i)" (click)="play(x.i)" [attr.aria-label]="fam(x.r.name)">
+            <span class="ic">{{ unlocked(x.i) ? x.r.icon : '🔒' }}</span>
+            <small>{{ fam(x.r.name) }}</small>
+            @if (done(x.r.id)) { <i class="tick">✔</i> }
+          </button>
+        }
+      </div>
+    }
+  </div>
+</div>

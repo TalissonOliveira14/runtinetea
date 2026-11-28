@@ -1,0 +1,43 @@
+@if (room.connected()) {
+  <div class="bar" aria-label="Sala online">
+    <div class="head">🌐 Sala {{ room.code() }}</div>
+    @for (m of room.members(); track m.key) {
+      <div class="chip" [class.done]="m.done">
+        <span class="av">{{ m.avatar === 'menina' ? '👧' : '👦' }}</span>
+        <div class="info">
+          <b>{{ m.name }}</b>
+          <small>{{ m.icon }} {{ m.lv }}</small>
+          <div class="dots">
+            @for (d of dots(m); track d) { <i [class.on]="d < m.st"></i> }
+          </div>
+        </div>
+      </div>
+    }
+    @if (!room.members().length) {
+      <div class="chip wait">Esperando os amigos entrarem…</div>
+    }
+    @for (b of room.feed(); track b.id) {
+      <div class="bubble">
+        @if (b.big) { <span class="big">{{ b.big }}</span> }
+        <span><b>{{ b.who }}</b> {{ b.text }}</span>
+      </div>
+    }
+    <button class="talk" data-nohear aria-label="Falar com os amigos" (click)="open.set(!open())">{{ open() ? '✖' : '💬 Falar' }}</button>
+    @if (open()) {
+      <div class="tray">
+        <div class="emo">
+          @for (e of reactions; track e) { <button data-nohear (click)="react(e)">{{ e }}</button> }
+        </div>
+        <div class="ph">
+          @for (p of phrases; track p.idx) { <button data-nohear (click)="say(p.idx)"><span>{{ p.item.e }}</span><small>{{ p.item.l }}</small></button> }
+        </div>
+        @if (room.textAllowed()) {
+          <div class="txt">
+            <input type="text" maxlength="80" placeholder="Escreva aqui" [value]="textValue()" (input)="type($event)" (keydown.enter)="sendText()" />
+            <button data-nohear (click)="sendText()">➤</button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+}

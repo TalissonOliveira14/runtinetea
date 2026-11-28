@@ -9,11 +9,13 @@ import { StoryComponent } from '../story/story';
 import { LevelEndComponent } from '../level-end/level-end';
 import { CalmComponent } from '../calm/calm';
 import { SettingsComponent } from '../settings/settings';
+import { BedtimeComponent } from '../bedtime/bedtime';
+import { GagComponent } from '../gag/gag';
 
 @Component({
   selector: 'app-game-canvas',
   standalone: true,
-  imports: [HudComponent, JoystickComponent, StartScreenComponent, MapComponent, StoryComponent, LevelEndComponent, CalmComponent, SettingsComponent],
+  imports: [HudComponent, JoystickComponent, StartScreenComponent, MapComponent, StoryComponent, LevelEndComponent, CalmComponent, SettingsComponent, BedtimeComponent, GagComponent],
   templateUrl: './game-canvas.html',
   styleUrl: './game-canvas.scss'
 })

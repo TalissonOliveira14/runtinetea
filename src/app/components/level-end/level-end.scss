@@ -27,3 +27,6 @@ h2 { margin: 4px 0 8px; color: #16a34a; font-size: 1.6rem; }
 @keyframes pop { from { transform: scale(0.4); opacity: 0; } }
 @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 @keyframes glow { to { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0.5); } }
+.funny { display: block; width: 100%; margin: 10px 0 6px; border: none; border-radius: 18px; padding: 12px; font-weight: 900; font-size: 1.05rem; background: #fef08a; color: #713f12; box-shadow: 0 4px 0 #facc15; cursor: pointer; font-family: inherit; &:active { transform: translateY(3px); box-shadow: 0 1px 0 #facc15; } }
+
+.funny.crazy { background: #fbcfe8; color: #831843; box-shadow: 0 4px 0 #f472b6; margin-top: 4px; }

@@ -2,6 +2,26 @@
   <div class="card">
     <div class="logo">🌈 Minha Rotina</div>
 
+    @if (view() === 'pick') {
+      <div class="group">
+        <span>Quem vai jogar?</span>
+        <div class="kids">
+          @for (c of progress.children(); track c.id) {
+            <button class="kid" [class.cur]="c.id === progress.activeId()" (click)="playAs(c)" [attr.aria-label]="c.name">
+              <span class="av">{{ c.profile.avatar === 'menina' ? '👧' : '👦' }}</span>
+              <b>{{ c.name }}</b>
+              <small>⭐ {{ stars(c) }}</small>
+            </button>
+          }
+          <button class="kid add" (click)="newChild()" aria-label="Nova criança">
+            <span class="av">➕</span>
+            <b>Nova criança</b>
+          </button>
+        </div>
+        @if (limitMsg()) { <p class="note">{{ limitMsg() }}</p> }
+      </div>
+      <button class="parentbtn" data-nohear (click)="parentOpen.set(true)">🔐 Painel dos pais</button>
+    } @else {
     <label class="field">
       <span>Qual é o seu nome?</span>
       <input #nameInput type="text" maxlength="20" placeholder="Digite o seu nome"
@@ -26,6 +46,21 @@
     </div>
 
     <button class="go" [disabled]="!canStart()" (click)="start()">▶ Começar</button>
+    @if (progress.children().length) {
+      <button class="parentbtn" (click)="view.set('pick')">⬅ Voltar</button>
+    } @else {
+      <button class="parentbtn" data-nohear (click)="parentOpen.set(true)">🔐 Painel dos pais</button>
+    }
     <p class="note">🔊 Vamos falar com você. Ligue o som do aparelho!</p>
+    }
   </div>
 </div>
+<div class="symrow">
+  <button data-nohear aria-label="Somos todos diferentes" (click)="inclOpen.set(true)"><span class="rainbow">♾️</span><span>🌻</span><span>♿</span><span>🤟</span><b>Somos todos diferentes</b></button>
+</div>
+@if (inclOpen()) {
+  <app-inclusion (closed)="inclOpen.set(false)" />
+}
+@if (parentOpen()) {
+  <app-parent (closed)="parentOpen.set(false)" />
+}

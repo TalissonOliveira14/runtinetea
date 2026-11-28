@@ -83,3 +83,8 @@ input {
 .note { margin: 12px 0 0; font-size: 0.85rem; color: #64748b; }
 
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+.kids { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 8px; }
+.kid { border: 3px solid #e2e8f0; border-radius: 20px; background: #fff; padding: 12px 8px; display: grid; gap: 2px; justify-items: center; font-family: inherit; cursor: pointer; box-shadow: 0 5px 0 #cbd5e1; &.cur { border-color: #4ade80; background: #f0fdf4; box-shadow: 0 5px 0 #86efac; } &.add { background: #eef2ff; border-style: dashed; } .av { font-size: 2.6rem; } b { font-size: 1.05rem; color: #1e293b; } small { color: #64748b; font-weight: 800; } &:active { transform: translateY(3px); } }
+.parentbtn { display: block; margin: 14px auto 0; border: none; background: none; color: #6366f1; font-weight: 800; font-size: 0.95rem; text-decoration: underline; cursor: pointer; font-family: inherit; }
+
+.symrow { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; z-index: 5; button { display: flex; align-items: center; gap: 8px; border: none; border-radius: 999px; padding: 8px 16px; background: rgba(255, 255, 255, 0.92); font-family: inherit; cursor: pointer; box-shadow: 0 4px 0 #c4b5fd; font-size: 1.4rem; b { font-size: 0.85rem; color: #6d28d9; margin-left: 4px; } } .rainbow { background: linear-gradient(90deg, #ef4444, #f97316, #eab308, #22c55e, #3b82f6, #8b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; } }

@@ -5,10 +5,13 @@ import { RoutineService } from './routine.service';
 import { AudioService } from './audio.service';
 import { VoiceService } from './voice.service';
 import { ProgressService } from './progress.service';
-import { ROOMS, ROOM_D, ROOM_W, Collider, StepDef, buildRoom } from '../scenes/rooms';
+import { ROOM_D, ROOM_W, Collider, RoomTickFn, StepDef, buildRoom } from '../scenes/rooms';
+import { ROOMS } from '../scenes/catalog';
 import { ACTIONS } from '../scenes/actions';
 import type { Action, ActionCtx, Pose } from '../scenes/action-kit';
-import { Fx } from '../scenes/fx';
+import { Fx, emojiSprite } from '../scenes/fx';
+import { makePack } from '../scenes/action-kit';
+import { buildOutfits, OutfitId, OutfitSet, OUTFIT_LINES } from '../scenes/outfits';
 
 export type CharacterType = 'menino' | 'menina' | 'cachorro' | 'gato' | 'coelho' | 'panda';
 export type PetType = Exclude<CharacterType, 'menino' | 'menina'>;
@@ -20,6 +23,15 @@ const RUN_SPEED = 6.5;
 const PLAYER_RADIUS = 0.45;
 const PET_RADIUS = 0.35;
 const INTERACT_RADIUS = 1.0; // distância até o ponto para iniciar a ação
+/** roupa de cada fase (ver outfits.ts). O que não está na lista usa a roupa do dia a dia. */
+function outfitForRoom(id: string): OutfitId {
+  if (id === 'quarto') return 'pijama';
+  if (['banheiro', 'cozinha', 'rua', 'escola', 'recreio', 'dias-semana'].includes(id)) return 'uniforme';
+  if (id === 'festa') return 'festa';
+  if (/titia|vovo/.test(id)) return 'visita';
+  return 'dia';
+}
+
 const ROOM_CHANGE_DELAY = 4200; // ms de comemoração antes de trocar de sala
 const PRAISES = ['Muito bem, {nome}!', 'Isso aí, {nome}!', 'Parabéns, {nome}!', 'Você conseguiu, {nome}!', 'Que legal, {nome}!'];
 const DAY_COMPLETE_DELAY = 6500;
@@ -49,7 +61,29 @@ interface ArmRig {
   b: number; // comprimento do antebraço
 }
 
+interface PetFun {
+  kind: 'inflate' | 'dance';
+  t: number;
+  step: number;
+  went: boolean;
+  from: THREE.Vector3;
+  beat: number;
+}
+
+interface PlayerFun {
+  kind: 'launch' | 'tumble' | 'fall';
+  t: number;
+  dur: number;
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  yaw: number;
+  phase: 'air' | 'dizzy';
+  sitT: number;
+  stars: THREE.Sprite[];
+}
+
 interface Pet {
+  fun?: PetFun; // gag: infla e voa, ou dança
   controlled?: boolean; // uma ação está no comando (ex.: buscar a bola)
   type: PetType;
   root: THREE.Group;
@@ -132,6 +166,25 @@ export class GameEngineService {
   private idleT = 0;
   private reminders = 0;
   private lastStepKey = '';
+  // roupas (ver outfits.ts)
+  private outfits?: OutfitSet;
+  private crownObj?: THREE.Object3D;
+  private capeObj?: THREE.Object3D;
+  private outfit: OutfitId = 'dia';
+  private magicT = 0;
+  private magicTarget?: OutfitId;
+  private roomOutfit: OutfitId = 'dia';
+  // bichinhos engraçados que passeiam quando uma etapa termina (dá para desligar nos ajustes)
+  private critters: { sp: THREE.Sprite; t: number; dur: number; from: THREE.Vector3; to: THREE.Vector3; hops: number; lastHop: number; sfx: 'quack' | 'boing' | 'cluck' | 'pop' }[] = [];
+  // humor físico (sem punição): lançar, cair, inflar, dançar
+  private fun?: PlayerFun;
+  private shakeT = 0;
+  private lastParty = '';
+  private flying: { obj: THREE.Object3D; home: THREE.Vector3; vel: THREE.Vector3; t: number }[] = [];
+  private raycaster = new THREE.Raycaster();
+  private roomTick?: RoomTickFn;
+  private tickTime = 0;
+  private hintAt = 0;
 
   // Luzes, trava, marcadores, guia e "Mostre-me"
   private lights?: { amb: THREE.AmbientLight; hemi: THREE.HemisphereLight; dir: THREE.DirectionalLight };
@@ -147,6 +200,11 @@ export class GameEngineService {
 
   private onKeyDown = (e: KeyboardEvent) => (this.keys[e.key.toLowerCase()] = true);
   private onKeyUp = (e: KeyboardEvent) => (this.keys[e.key.toLowerCase()] = false);
+  private onBlur = () => {
+    this.keys = {}; // evita o personagem "andar sozinho" se a janela perder o foco com uma tecla apertada
+    this.joy.x = 0;
+    this.joy.y = 0;
+  };
   private onResizeBound = () => this.onResize();
   private unlockAudio = () => {
     this.audio.unlock();
@@ -187,6 +245,8 @@ export class GameEngineService {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('resize', this.onResizeBound);
+    window.addEventListener('blur', this.onBlur);
+    this.renderer.domElement.addEventListener('pointerdown', this.onCanvasTap);
     for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, this.unlockAudio);
     window.addEventListener('orientationchange', this.onResizeBound);
     window.visualViewport?.addEventListener('resize', this.onResizeBound);
@@ -235,6 +295,17 @@ export class GameEngineService {
     this.ngZone.runOutsideAngular(() => this.gameLoop());
   }
 
+  /** Passa a usar o personagem e os bichinhos da criança que está jogando (depois de trocar de criança) */
+  public applyProfile(): void {
+    const prof = this.progress.profile();
+    this.selectCharacter(prof.avatar);
+    for (const pet of this.pets.values()) this.scene.remove(pet.root);
+    this.pets.clear();
+    this.activePets.set((prof.pets as PetType[]).filter((t) => ['cachorro', 'gato', 'coelho', 'panda'].includes(t)));
+    this.activePets().forEach((t) => this.spawnPet(t));
+    this.routine.setName(this.progress.activeName());
+  }
+
   /** Menino/Menina trocam o personagem. Os bichos entram e saem como companheiros. */
   public selectCharacter(type: CharacterType): void {
     if (type !== 'menino' && type !== 'menina') {
@@ -257,6 +328,7 @@ export class GameEngineService {
 
   /** Mapa -> escolhe uma fase */
   public startLevel(index: number): void {
+    if (!ROOMS[index]) return; // fase que não existe: não faz nada (evita tela quebrada)
     this.routine.enter(index);
     this.loadRoom(index);
     if (ROOMS[index].story.length) this.routine.screen.set('story');
@@ -270,6 +342,8 @@ export class GameEngineService {
     this.reminders = 0;
     const def = this.routine.room();
     this.voice.speak(this.fmt(def.intro + ' ') + this.stepText());
+    // a roupa certa para o lugar: troca com mágica ao começar a fase (ex.: roupa de visita na casa da vovó)
+    if (this.outfit !== this.roomOutfit) window.setTimeout(() => this.setOutfit(this.roomOutfit, 'magic'), 1400);
   }
 
   /** Sai da fase e volta ao mapa */
@@ -401,11 +475,40 @@ export class GameEngineService {
     this.roomGroup = built.group;
     this.colliders = built.colliders;
     this.props = built.props;
+    if (this.fun) {
+      this.fun.stars.forEach((s) => this.scene.remove(s));
+      this.fun = undefined;
+      this.forcedAnim = undefined;
+      this.root.rotation.x = 0;
+    }
+    this.flying = [];
+    this.pets.forEach((p) => {
+      p.fun = undefined;
+      p.root.scale.setScalar(1);
+      p.root.rotation.z = 0;
+    });
+    this.roomOutfit = outfitForRoom(def.id);
+    if (def.id === 'quarto') this.showOutfit(this.roomOutfit); // o dia começa de pijama, na cama
+    this.roomTick = built.tick;
+    this.tickTime = 0;
+    this.hintAt = 0;
+    this.lastStepKey = '';
     this.scene.add(built.group);
 
-    if (index === 0 && this.pack) {
-      this.root.remove(this.pack); // novo dia: mochila volta para o chão
+    // A mochila só vai nas costas quando faz sentido: pegar no quarto e ir para a escola.
+    // Em qualquer outra fase (casa, visitas, noite...) ela fica guardada.
+    const carryPack = def.id === 'rua' || def.id === 'escola';
+    if (this.pack && !carryPack) {
+      this.root.remove(this.pack);
       this.pack = undefined;
+    }
+    if (carryPack && !this.pack) {
+      const pk = makePack();
+      const H = this.charH;
+      this.root.add(pk);
+      pk.position.set(0, 0.62 * H - 0.4, -0.22 * H);
+      pk.scale.setScalar((H / 1.8) * 0.8);
+      this.pack = pk;
     }
     this.audio.setMood(index);
 
@@ -447,12 +550,20 @@ export class GameEngineService {
 
   private disposeGroup(g: THREE.Group): void {
     g.traverse((o) => {
+      const sp = o as THREE.Sprite;
+      if (sp.isSprite) {
+        sp.material.map?.dispose();
+        sp.material.dispose();
+        return;
+      }
       const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      m.geometry.dispose();
-      const mat = m.material as THREE.MeshStandardMaterial;
-      mat.map?.dispose();
-      mat.dispose();
+      if (!m.isMesh || m.userData['shared']) return; // modelos .glb vêm de um cache compartilhado
+      m.geometry?.dispose();
+      const mats = (Array.isArray(m.material) ? m.material : [m.material]) as (THREE.MeshStandardMaterial | undefined)[];
+      mats.forEach((mat) => {
+        mat?.map?.dispose();
+        mat?.dispose();
+      });
     });
   }
 
@@ -519,7 +630,8 @@ export class GameEngineService {
       this.reminders = 0;
     }
     this.idleT += dt;
-    if (this.idleT > 16 && this.reminders < 2) {
+    const bandMul = this.progress.profile().ageBand === 'peq' ? 0.6 : this.progress.profile().ageBand === 'gra' ? 1.8 : 1;
+    if (this.idleT > 16 * bandMul && this.reminders < 2) {
       this.reminders++;
       this.idleT = 0;
       this.speakStep('');
@@ -589,6 +701,45 @@ export class GameEngineService {
     }
   }
 
+  /** Obstáculos vivos da fase (semáforo, carros, poças...) */
+  private runRoomTick(dt: number): void {
+    if (!this.roomTick || !this.routine.started() || this.routine.roomDone()) return;
+    this.tickTime += dt;
+    this.roomTick({
+      dt,
+      time: this.tickTime,
+      player: this.root.position,
+      props: this.props,
+      colliders: this.colliders,
+      push: (x, z) => {
+        if (this.act) return;
+        this.root.position.x = x;
+        this.root.position.z = z;
+      },
+      hint: (t) => {
+        const now = performance.now();
+        if (now - this.hintAt < 6500) return;
+        this.hintAt = now;
+        this.voice.speak(this.fmt(t), false);
+      },
+      sfx: (n) => this.audio.sfx(n),
+      splash: (x, z) => this.splashAt(x, z),
+      fun: (kind, dx = 0, dz = 1) => this.playerFun(kind, dx, dz),
+      gag: () => this.showLick(),
+      shake: (s) => (this.shakeT = Math.max(this.shakeT, s)),
+      popup: (e, x, y, z, size = 0.9) => this.fx.popup(e, new THREE.Vector3(x, y, z), 1.6, size),
+      sparkle: (x, y, z) => this.fx.sparkle(new THREE.Vector3(x, y, z), 16),
+      confetti: (x, z) => this.fx.confetti(x, 2.2, z, 80),
+      say: (t) => this.voice.speak(this.fmt(t), false),
+    });
+  }
+
+  private splashAt(x: number, z: number): void {
+    for (let i = 0; i < 12; i++) {
+      this.fx.water.emit(x + (Math.random() - 0.5) * 0.5, 0.1, z + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 2.2, 2.2 + Math.random() * 2, (Math.random() - 0.5) * 2.2, 0x7dd3fc, 0.6);
+    }
+  }
+
   private walkDemo(dt: number): void {
     const d = this.demoStep!;
     const s = d.step;
@@ -616,9 +767,14 @@ export class GameEngineService {
 
   private startAction(step: StepDef, idx: number, demo = false): void {
     const action = ACTIONS[step.action];
+    if (!action) {
+      console.warn(`[rotina] ação \"${step.action}\" não existe: etapa pulada`);
+      this.ngZone.run(() => this.routine.completeStep(idx));
+      return;
+    }
     const faceYaw = Math.atan2(step.look[0] - step.x, step.look[1] - step.z);
     this.root.updateMatrixWorld(true);
-    const ctx = this.makeCtx(step, faceYaw);
+    const ctx = this.makeCtx(step, faceYaw, demo);
     this.act = { idx, demo, step, action, ctx, t: 0 };
     this.sleeping = false;
     this.lastProgress = -1;
@@ -662,7 +818,8 @@ export class GameEngineService {
       this.lastProgress = q;
       this.ngZone.run(() => this.routine.progressBar.set(q / 50));
     }
-    if (p >= 1) this.finishAction();
+    // algumas ações esperam o jogador (ex.: a história da mamãe) além do tempo previsto
+    if (p >= 1 && !a.action.hold?.(a.ctx)) this.finishAction();
   }
 
   private finishAction(): void {
@@ -677,6 +834,8 @@ export class GameEngineService {
     this.idleT = 0;
     this.audio.sfx('chime');
     this.fx.sparkle(new THREE.Vector3(this.root.position.x, this.charH * 0.9, this.root.position.z), 22);
+    this.maybeSurprise();
+    this.nextTurn();
 
     this.ngZone.run(() => {
       this.routine.busy.set(false);
@@ -697,7 +856,7 @@ export class GameEngineService {
     });
   }
 
-  private makeCtx(step: StepDef, faceYaw: number): ActionCtx {
+  private makeCtx(step: StepDef, faceYaw: number, demo = false): ActionCtx {
     const H = this.charH;
     const state: Record<string, unknown> = {};
     return {
@@ -769,7 +928,16 @@ export class GameEngineService {
         };
       },
       recolorTop: (hex) => this.setTopColor(hex),
+      setOutfit: (id) => this.setOutfit(id as OutfitId, 'burst'),
+      outfit: step.outfit,
       setVisible: (v) => (this.root.visible = v),
+      demo,
+      openStory: (who = 'mamãe') => {
+        if (demo) return;
+        this.ngZone.run(() => this.routine.bedtime.set({ open: true, done: false, who }));
+      },
+      storyDone: () => demo || this.routine.bedtime().done,
+      splash: (x, z) => this.splashAt(x, z),
       wearBackpack: (o) => {
         this.root.attach(o);
         o.position.set(0, 0.62 * H - 0.4, -0.22 * H);
@@ -851,6 +1019,7 @@ export class GameEngineService {
       this.root.add(model);
 
       this.addRoyalAccessories(model, type);
+      this.buildClothes(model, type);
       await this.loadMixamoAnimations(model, token);
       if (token !== this.loadToken) return;
 
@@ -860,6 +1029,398 @@ export class GameEngineService {
     } catch (err) {
       console.warn(`Erro ao carregar ${type}:`, err);
     }
+  }
+
+  /** Monta as roupas 3D do personagem (pijama, uniforme, visita, festa) */
+  private buildClothes(model: THREE.Object3D, type: CharacterType): void {
+    const savedRot = this.root.rotation.clone();
+    const savedScale = this.root.scale.clone();
+    this.root.rotation.set(0, 0, 0);
+    this.root.scale.set(1, 1, 1);
+    this.root.updateMatrixWorld(true);
+    try {
+      this.outfits = buildOutfits(model, this.charH, type === 'menina');
+    } catch (e) {
+      console.warn('Erro ao montar roupas:', e);
+      this.outfits = undefined;
+    }
+    this.root.rotation.copy(savedRot);
+    this.root.scale.copy(savedScale);
+    this.root.updateMatrixWorld(true);
+    this.showOutfit(this.outfit);
+  }
+
+  private showOutfit(id: OutfitId): void {
+    this.outfit = id;
+    if (!this.outfits) return;
+    for (const [k, list] of Object.entries(this.outfits)) list.forEach((o) => (o.visible = k === id));
+    // coroa e capa só no dia a dia (não combinam com touca, chapéu de festa e roupa de escola)
+    if (this.crownObj) this.crownObj.visible = id !== 'pijama' && id !== 'festa';
+    if (this.capeObj) this.capeObj.visible = id === 'dia';
+  }
+
+  /**
+   * Troca de roupa. 'now' = na hora; 'burst' = na hora com brilho (usado dentro de uma ação);
+   * 'magic' = o personagem gira e a roupa muda no meio, com estrelinhas e confete.
+   */
+  public setOutfit(id: OutfitId, mode: 'now' | 'burst' | 'magic' = 'now'): void {
+    if (mode === 'now') {
+      this.showOutfit(id);
+      return;
+    }
+    const line = OUTFIT_LINES[id];
+    if (mode === 'burst') {
+      this.showOutfit(id);
+      this.outfitFx();
+    } else {
+      this.magicTarget = id;
+      this.magicT = 1.1;
+    }
+    this.voice.speak(line, false);
+  }
+
+  private outfitFx(): void {
+    const p = this.root.position;
+    this.audio.sfx('sparkle');
+    this.audio.sfx('giggle');
+    this.fx.sparkle(new THREE.Vector3(p.x, this.charH * 0.6, p.z), 45);
+    this.fx.confetti(p.x, this.charH * 1.1, p.z, 40);
+    this.fx.popup('✨', new THREE.Vector3(p.x, this.charH + 0.4, p.z), 1.6, 1.1);
+  }
+
+  // ===================================================================== HUMOR FÍSICO (tudo sem punição)
+  /** Toque num bichinho: ele infla e sai voando em zigue-zague, ou dança junto com o personagem */
+  private onCanvasTap = (e: PointerEvent): void => {
+    if (this.routine.screen() !== 'play' || this.routine.paused() || this.act || this.fun) return;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    for (const pet of this.pets.values()) {
+      if (!pet.root.visible || pet.fun || pet.controlled) continue;
+      if (this.raycaster.intersectObject(pet.root, true).length) {
+        this.petGag(pet);
+        return;
+      }
+    }
+  };
+
+  private petGag(pet: Pet, kind?: 'inflate' | 'dance'): void {
+    const k = kind ?? (Math.random() < 0.5 ? 'inflate' : 'dance');
+    pet.fun = { kind: k, t: 0, step: 0, went: false, from: pet.root.position.clone(), beat: -1 };
+    if (k === 'dance') {
+      this.cheer = 3;
+      this.audio.sfx('clown');
+    }
+  }
+
+  private petGagStep(pet: Pet, dt: number): void {
+    const f = pet.fun!;
+    f.t += dt;
+    const r = pet.root;
+    const p = this.root.position;
+    if (f.kind === 'inflate') {
+      if (f.t < 0.9) {
+        const k = f.t / 0.9;
+        r.scale.setScalar(1 + 2.4 * k);
+        r.rotation.z = Math.sin(f.t * 30) * 0.08 * k;
+        const st = Math.floor(f.t / 0.18) + 1;
+        if (st !== f.step) {
+          f.step = st;
+          this.audio.inflate(Math.min(5, st));
+        }
+      } else if (f.t < 1.15) {
+        r.rotation.z = Math.sin(f.t * 80) * 0.12; // treme antes de soltar o ar
+      } else {
+        if (!f.went) {
+          f.went = true;
+          f.from = r.position.clone();
+          this.audio.sfx('deflate');
+          this.fx.popup('💨', new THREE.Vector3(r.position.x, 1.6, r.position.z), 1.4, 1.0);
+        }
+        const k = (f.t - 1.15) / 1.9;
+        if (k >= 1) {
+          r.scale.setScalar(1);
+          r.rotation.z = 0;
+          r.position.y = 0;
+          pet.fun = undefined;
+          return;
+        }
+        const tx = p.x - 1.4;
+        const tz = p.z + 0.6;
+        r.scale.setScalar(3.4 - 2.4 * k);
+        r.position.x = THREE.MathUtils.lerp(f.from.x, tx, k) + Math.sin(k * Math.PI * 6) * 2.4 * (1 - k);
+        r.position.z = THREE.MathUtils.lerp(f.from.z, tz, k) + Math.cos(k * Math.PI * 5) * 1.4 * (1 - k);
+        r.position.y = (1.4 + Math.sin(k * Math.PI * 4) * 0.8) * (1 - k);
+        r.rotation.y += dt * 14;
+        r.rotation.z = Math.sin(k * 24) * 0.5 * (1 - k);
+      }
+    } else {
+      if (f.t >= 2.8) {
+        r.position.y = 0;
+        pet.fun = undefined;
+        return;
+      }
+      r.position.y = Math.abs(Math.sin(f.t * 9)) * 0.45;
+      r.rotation.y += dt * 3;
+      const beat = Math.floor(f.t / 0.35);
+      if (beat !== f.beat) {
+        f.beat = beat;
+        this.audio.sfx(pet.type === 'gato' ? 'meow' : pet.type === 'cachorro' ? 'bark' : pet.type === 'coelho' ? 'pop' : beat % 3 === 2 ? 'burp' : 'squeak');
+      }
+    }
+    pet.moving = false;
+    this.animatePet(pet, dt);
+  }
+
+  /** Lança o personagem pelo ar (helicóptero), faz uma cambalhota ou o derruba de costas; sempre termina sentadinho e tonto, rindo */
+  private playerFun(kind: 'launch' | 'tumble' | 'fall', dx: number, dz: number): void {
+    if (this.fun || this.act || this.sleeping || this.locked) return;
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len;
+    const uz = dz / len;
+    const p = this.root.position;
+    const dist = kind === 'launch' ? 3.4 : kind === 'tumble' ? 1.8 : 0;
+    const w = this.routine.room()?.w ?? ROOM_W;
+    const d = this.routine.room()?.d ?? ROOM_D;
+    const to = new THREE.Vector3(
+      THREE.MathUtils.clamp(p.x + ux * dist, -w / 2 + 0.7, w / 2 - 0.7),
+      0,
+      THREE.MathUtils.clamp(p.z + uz * dist, -d / 2 + 0.7, d / 2 - 0.7)
+    );
+    this.fun = { kind, t: 0, dur: kind === 'launch' ? 1.5 : kind === 'tumble' ? 1.1 : 1.9, from: p.clone(), to, yaw: this.root.rotation.y, phase: 'air', sitT: 0, stars: [] };
+    this.isMoving = false;
+    this.forcedAnim = undefined;
+    this.audio.sfx(kind === 'fall' ? 'boing' : 'whoosh');
+    if (kind === 'launch') this.audio.sfx('boingDeep');
+  }
+
+  private updateFun(dt: number): void {
+    const f = this.fun;
+    if (!f) return;
+    const r = this.root;
+    const H = this.charH;
+    if (f.phase === 'air') {
+      f.t += dt;
+      const k = Math.min(1, f.t / f.dur);
+      if (f.kind === 'fall') {
+        const a = f.t < 0.3 ? f.t / 0.3 : f.t > f.dur - 0.45 ? Math.max(0, (f.dur - f.t) / 0.45) : 1;
+        r.rotation.x = -Math.PI * 0.5 * a;
+        r.position.y = 0.18 * a;
+        if (f.t >= f.dur) {
+          r.rotation.x = 0;
+          r.position.y = 0;
+          this.audio.sfx('giggle');
+          this.fun = undefined;
+        }
+        return;
+      }
+      r.position.x = THREE.MathUtils.lerp(f.from.x, f.to.x, k);
+      r.position.z = THREE.MathUtils.lerp(f.from.z, f.to.z, k);
+      r.position.y = Math.sin(Math.PI * k) * (f.kind === 'launch' ? 2.6 : 1.1);
+      if (f.kind === 'launch') r.rotation.y = f.yaw + f.t * 20; // girando feito helicóptero
+      else r.rotation.x = k * Math.PI * 2; // cambalhota
+      if (k >= 1) {
+        r.rotation.x = 0;
+        r.rotation.y = f.yaw;
+        r.position.y = 0;
+        f.phase = 'dizzy';
+        this.audio.sfx('splat');
+        this.audio.sfx('giggle');
+        f.stars = [0, 1, 2].map(() => {
+          const s = emojiSprite('⭐', 0.45);
+          this.scene.add(s);
+          return s;
+        });
+      }
+      return;
+    }
+    // sentado no chão, com estrelinhas rodando na cabeça
+    f.sitT += dt;
+    this.forcedAnim = 'sit';
+    r.position.y = -0.36;
+    r.rotation.y = f.yaw;
+    f.stars.forEach((s, i) => {
+      const a = f.sitT * 6 + (i * Math.PI * 2) / 3;
+      s.position.set(r.position.x + Math.cos(a) * 0.45, H + 0.1 + Math.sin(f.sitT * 5 + i) * 0.04, r.position.z + Math.sin(a) * 0.45);
+    });
+    if (f.sitT > 1.7) {
+      f.stars.forEach((s) => {
+        this.scene.remove(s);
+        s.material.map?.dispose();
+        s.material.dispose();
+      });
+      this.forcedAnim = undefined;
+      r.position.y = 0;
+      this.resolveCollisions(r.position, PLAYER_RADIUS);
+      this.fun = undefined;
+    }
+  }
+
+  /** O cachorrinho lambe a tela inteira */
+  private showLick(): void {
+    this.audio.sfx('slurp');
+    this.ngZone.run(() => {
+      const id = Date.now();
+      this.routine.gag.set({ kind: 'lick', id });
+      window.setTimeout(() => {
+        if (this.routine.gag()?.id === id) this.routine.gag.set(null);
+      }, 4200);
+    });
+  }
+
+  /** Botão da festa (canto direito): uma surpresa engraçada diferente a cada vez */
+  public partyButton(): void {
+    if (this.routine.screen() !== 'play' || this.fun || this.act || this.routine.paused()) return;
+    const all = ['tumble', 'toot', 'dance', 'inflate'];
+    const choices = all.filter((x) => x !== this.lastParty);
+    const pick = choices[Math.floor(Math.random() * choices.length)];
+    this.lastParty = pick;
+    const p = this.root.position;
+    const fx = Math.sin(this.root.rotation.y);
+    const fz = Math.cos(this.root.rotation.y);
+    if (pick === 'tumble') {
+      this.fx.popup('🤪', new THREE.Vector3(p.x, this.charH + 0.5, p.z), 1.4, 1.1);
+      this.playerFun('tumble', fx, fz);
+    } else if (pick === 'toot') {
+      this.audio.sfx('toot');
+      this.fx.popup('💨', new THREE.Vector3(p.x - fx * 0.5, 0.9, p.z - fz * 0.5), 1.6, 1.2);
+      this.shakeT = 0.5;
+      this.cheer = 1.6;
+      this.flyAwayProps();
+      window.setTimeout(() => this.audio.sfx('laugh'), 700);
+    } else if (pick === 'dance') {
+      this.audio.sfx('clown');
+      this.cheer = 3;
+      this.fx.confetti(p.x, this.charH * 1.3, p.z, 70);
+      this.pets.forEach((pet) => !pet.controlled && !pet.fun && this.petGag(pet, 'dance'));
+    } else {
+      this.pets.forEach((pet) => !pet.controlled && !pet.fun && this.petGag(pet, 'inflate'));
+      this.audio.sfx('giggle');
+    }
+  }
+
+  /** Os cones (e o que for "voável") saem voando e depois voltam rolando para o lugar */
+  private flyAwayProps(): void {
+    for (const [name, obj] of Object.entries(this.props)) {
+      if (!/^cone/.test(name) || obj.userData['busy'] || this.flying.some((f) => f.obj === obj)) continue;
+      this.flying.push({ obj, home: obj.position.clone(), vel: new THREE.Vector3((Math.random() - 0.5) * 9, 7 + Math.random() * 3, (Math.random() - 0.7) * 6), t: 0 });
+      obj.userData['busy'] = true;
+    }
+  }
+
+  private updateFlying(dt: number): void {
+    for (let i = this.flying.length - 1; i >= 0; i--) {
+      const f = this.flying[i];
+      f.t += dt;
+      const o = f.obj;
+      if (f.t < 2.2) {
+        f.vel.y -= 16 * dt;
+        o.position.addScaledVector(f.vel, dt);
+        if (o.position.y < 0) {
+          o.position.y = 0;
+          f.vel.y = Math.abs(f.vel.y) * 0.35;
+          f.vel.x *= 0.6;
+          f.vel.z *= 0.6;
+        }
+        o.rotation.z += dt * 9;
+        o.rotation.x += dt * 6;
+      } else if (f.t < 3.4) {
+        const k = (f.t - 2.2) / 1.2;
+        o.position.lerp(f.home, Math.min(1, k * 0.25 + 0.02));
+        o.rotation.z *= 0.9;
+        o.rotation.x *= 0.9;
+      } else {
+        o.position.copy(f.home);
+        o.rotation.set(0, 0, 0);
+        o.userData['busy'] = false;
+        this.audio.sfx('boing');
+        this.flying.splice(i, 1);
+      }
+    }
+  }
+
+  /** Jogando juntos no mesmo aparelho: depois de cada etapa passa a vez para a próxima criança */
+  private nextTurn(): void {
+    const ids = this.routine.together();
+    if (ids.length < 2 || this.routine.roomDone()) return;
+    const n = (this.routine.turn() + 1) % ids.length;
+    this.routine.turn.set(n);
+    this.ngZone.run(() => this.setPlayer(ids[n]));
+  }
+
+  /** Coloca na tela o personagem da criança da vez (sem mexer no progresso de ninguém) */
+  public setPlayer(id: string): void {
+    const c = this.progress.children().find((x) => x.id === id);
+    if (!c) return;
+    this.routine.childName.set(c.name);
+    if (this.currentCharacter !== c.profile.avatar) this.selectCharacter(c.profile.avatar);
+    window.setTimeout(() => {
+      this.audio.sfx('chime');
+      this.fx.popup('🔄', new THREE.Vector3(this.root.position.x, this.charH + 0.5, this.root.position.z), 1.6, 1.1);
+      this.voice.speak(`Agora é a vez de ${c.name}!`, false);
+    }, 1400);
+  }
+
+  /** Começa a jogar juntos (2 ou mais crianças se revezando) ou volta a jogar sozinho (lista vazia) */
+  public setTogether(ids: string[]): void {
+    this.routine.together.set(ids.length >= 2 ? ids : []);
+    this.routine.turn.set(0);
+    if (ids.length >= 2) {
+      this.progress.switchChild(ids[0]);
+      this.applyProfile();
+    }
+  }
+
+  /** Um bichinho atravessa a tela pulando, com um somzinho engraçado (só às vezes, e nunca assusta) */
+  private maybeSurprise(): void {
+    const st = this.progress.settings();
+    if (!st.surprises || st.calmMotion || Math.random() > 0.5 || this.critters.length) return;
+    const pick = [
+      { e: '🐥', sfx: 'cluck' as const }, { e: '🦆', sfx: 'quack' as const }, { e: '🐸', sfx: 'boing' as const },
+      { e: '🐰', sfx: 'pop' as const }, { e: '🐢', sfx: 'pop' as const }, { e: '🐞', sfx: 'pop' as const }, { e: '🐿️', sfx: 'boing' as const },
+    ][Math.floor(Math.random() * 7)];
+    const p = this.root.position;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const sp = emojiSprite(pick.e, 0.95);
+    const from = new THREE.Vector3(p.x - 5 * dir, 0.5, p.z + 1.7);
+    const to = new THREE.Vector3(p.x + 5 * dir, 0.5, p.z + 1.7);
+    sp.position.copy(from);
+    this.scene.add(sp);
+    this.critters.push({ sp, t: 0, dur: pick.e === '🐢' ? 6 : 4, from, to, hops: 6, lastHop: -1, sfx: pick.sfx });
+  }
+
+  private updateCritters(dt: number): void {
+    for (let i = this.critters.length - 1; i >= 0; i--) {
+      const c = this.critters[i];
+      c.t += dt;
+      const k = Math.min(1, c.t / c.dur);
+      c.sp.position.lerpVectors(c.from, c.to, k);
+      const hop = Math.floor(k * c.hops);
+      c.sp.position.y = 0.5 + Math.abs(Math.sin(k * c.hops * Math.PI)) * 0.55;
+      if (hop !== c.lastHop && k < 1) {
+        c.lastHop = hop;
+        if (hop % 2 === 0) this.audio.sfx(c.sfx);
+      }
+      if (k >= 1) {
+        this.scene.remove(c.sp);
+        c.sp.material.map?.dispose();
+        c.sp.material.dispose();
+        this.critters.splice(i, 1);
+      }
+    }
+  }
+
+  private updateMagic(dt: number): void {
+    if (this.magicT <= 0 || !this.model) return;
+    this.magicT -= dt;
+    const k = Math.min(1, Math.max(0, 1 - this.magicT / 1.1));
+    this.model.rotation.y = k * Math.PI * 4; // dois giros
+    if (k >= 0.5 && this.magicTarget) {
+      this.showOutfit(this.magicTarget);
+      this.magicTarget = undefined;
+      this.outfitFx();
+    }
+    if (this.magicT <= 0) this.model.rotation.y = 0;
   }
 
   private prepareMeshes(obj: THREE.Object3D): void {
@@ -955,6 +1516,8 @@ export class GameEngineService {
     }
     const head = this.findBone(model, [/^head$/i, /head/i], /top|end|tip/i);
     this.attachToBone(crown, head, new THREE.Vector3(cx, box.max.y - 0.005 * H, cz));
+    this.crownObj = crown;
+    this.capeObj = undefined;
 
     // --- Capa (príncipe)
     if (style.cape !== undefined) {
@@ -965,6 +1528,7 @@ export class GameEngineService {
       );
       const chest = this.findBone(model, [/upperchest/i, /chest/i, /spine2/i, /torso/i, /spine/i]);
       this.attachToBone(cape, chest, new THREE.Vector3(cx, y(0.79) - capeH / 2, cz - 0.075 * H));
+      this.capeObj = cape;
     }
 
     restore();
@@ -1037,9 +1601,14 @@ export class GameEngineService {
     }
 
     this.updateMovement(dt);
-    if (!this.sleeping && !this.locked && !this.act) this.resolveCollisions(this.root.position, PLAYER_RADIUS);
+    if (!this.sleeping && !this.locked && !this.act && !this.fun) this.resolveCollisions(this.root.position, PLAYER_RADIUS);
     this.updateRoutine(dt);
+    this.runRoomTick(dt);
+    this.updateMagic(dt);
+    this.updateCritters(dt);
     this.applyPose();
+    this.updateFun(dt);
+    this.updateFlying(dt);
 
     this.playAnim(this.forcedAnim ?? (!this.isMoving ? 'idle' : this.isRunning ? 'run' : 'walk'));
     this.mixer?.update(dt);
@@ -1051,6 +1620,7 @@ export class GameEngineService {
     const roomMixers = this.roomGroup?.userData['mixers'] as THREE.AnimationMixer[] | undefined;
     roomMixers?.forEach((m) => m.update(dt));
     this.animateAmbient(dt);
+    this.celebrateNpcs();
     this.fx.update(dt);
 
     this.updateCamera(dt);
@@ -1058,6 +1628,10 @@ export class GameEngineService {
   };
 
   private updateMovement(dt: number): void {
+    if (this.fun) {
+      this.isMoving = false;
+      return;
+    }
     let mx = 0;
     let mz = 0;
     let run = false;
@@ -1248,6 +1822,16 @@ export class GameEngineService {
     bone.updateMatrixWorld(true);
   }
 
+  /** Quando a fase termina, todo mundo na sala pula de alegria */
+  private celebrateNpcs(): void {
+    if (!this.routine.roomDone()) return;
+    const list = this.roomGroup?.userData['npcs'] as THREE.Group[] | undefined;
+    const t = performance.now() / 1000;
+    list?.forEach((g, i) => {
+      if (g.visible) g.position.y = Math.abs(Math.sin(t * 5 + i * 1.3)) * 0.28;
+    });
+  }
+
   private animateAmbient(dt: number): void {
     const z = this.props['zzz'];
     if (z && z.visible) z.position.y = 2.6 + Math.sin(this.clock.elapsedTime * 2) * 0.12;
@@ -1297,6 +1881,10 @@ export class GameEngineService {
 
     this.pets.forEach((pet) => {
       const idx = i++;
+      if (pet.fun) {
+        this.petGagStep(pet, dt);
+        return;
+      }
       if (pet.controlled) {
         this.animatePet(pet, dt);
         return;
@@ -1373,7 +1961,7 @@ export class GameEngineService {
 
   private updateCamera(dt: number): void {
     const p = this.root.position;
-    const py = this.sleeping ? 0 : p.y;
+    const py = this.sleeping || this.fun || this.pose.lie < -1 ? 0 : p.y; // deitado: a câmera olha para a cama, não para a parede
     const zoom = Math.min(1.9, Math.max(1, 1.05 / this.camera.aspect));
     this.camTarget.set(p.x, py + this.camOff[0] * zoom, p.z + this.camOff[1] * zoom);
     if (this.camSnap) {
@@ -1381,6 +1969,11 @@ export class GameEngineService {
       this.camSnap = false;
     } else {
       this.camera.position.lerp(this.camTarget, 1 - Math.exp(-8 * dt));
+    }
+    if (this.shakeT > 0) {
+      this.shakeT -= dt;
+      this.camera.position.x += (Math.random() - 0.5) * 0.28;
+      this.camera.position.y += (Math.random() - 0.5) * 0.22;
     }
     this.camera.lookAt(p.x, py + 1.0, p.z);
   }
@@ -1400,6 +1993,8 @@ export class GameEngineService {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('resize', this.onResizeBound);
+    window.removeEventListener('blur', this.onBlur);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onCanvasTap);
     for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.removeEventListener(ev, this.unlockAudio);
     window.removeEventListener('orientationchange', this.onResizeBound);
     window.visualViewport?.removeEventListener('resize', this.onResizeBound);

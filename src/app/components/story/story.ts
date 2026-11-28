@@ -1,3 +1,4 @@
+import { HearDirective } from '../../core/hear.directive';
 import { Component, inject, signal } from '@angular/core';
 import { RoutineService } from '../../core/routine.service';
 import { GameEngineService } from '../../core/game-engine';
@@ -7,6 +8,7 @@ import { VoiceService } from '../../core/voice.service';
 @Component({
   selector: 'app-story',
   standalone: true,
+  imports: [HearDirective],
   templateUrl: './story.html',
   styleUrl: './story.scss'
 })

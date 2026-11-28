@@ -1,5 +1,5 @@
 <div class="chip">
-  <span>{{ routine.room().icon }} {{ routine.room().name }}</span>
+  <span>{{ routine.room().icon }} {{ routine.t(routine.room().name) }}</span>
   <span class="xp">⭐ Nível {{ routine.level() }} · {{ routine.xp() }} XP</span>
 </div>
 
@@ -17,7 +17,7 @@
   <div class="agora">
     <small>AGORA</small>
     @if (routine.now(); as now) {
-      <strong>{{ now.icon }} {{ now.label }}</strong>
+      <strong>{{ now.icon }} {{ routine.t(now.label) }}</strong>
     } @else {
       <strong>🧭 Escolha o que fazer!</strong>
     }
@@ -33,7 +33,7 @@
   @if (!routine.freeMode()) {
     <div class="depois">
       <small>DEPOIS</small>
-      <span>{{ routine.next().icon }} {{ routine.next().label }}</span>
+      <span>{{ routine.next().icon }} {{ routine.t(routine.next().label) }}</span>
     </div>
   }
 
@@ -54,8 +54,17 @@
   <div class="celebrate">
     <div class="card">
       <div class="big">🎉</div>
-      <h2>{{ routine.room().name }} concluído!</h2>
+      <h2>{{ routine.t(routine.room().name) }} concluído!</h2>
       <p>+{{ routine.lastGain() }} XP</p>
     </div>
   </div>
 }
+<button class="party" data-hear="Festa" aria-label="Festa" (click)="party()">🤪</button>
+<button class="aac" aria-label="Falar com figuras" (click)="aacOpen.set(true)">💬</button>
+@if (routine.together().length > 1) {
+  <div class="together">👫 Vez de {{ routine.childName() }}</div>
+}
+@if (aacOpen()) {
+  <app-aac (closed)="aacOpen.set(false)" />
+}
+<app-roombar />

@@ -3,7 +3,7 @@
     @switch (stage()) {
       @case ('win') {
         <div class="big">{{ newSticker() ? level.icon : '🎉' }}</div>
-        <h2>{{ level.name }} concluído!</h2>
+        <h2>{{ routine.t(level.name) }} concluído!</h2>
         @if (newSticker()) {
           <p class="sub">🏷️ Figurinha nova!</p>
         }
@@ -36,6 +36,8 @@
             <i [class.on]="s <= stars()" [style.animation-delay.s]="s * 0.25">★</i>
           }
         </div>
+        <button class="funny" (click)="funnyOpen.set(true)">😄 Ver uma cena engraçada</button>
+        <button class="funny crazy" (click)="laughOpen.set(true)">🤪 Cantinho da risada</button>
         <div class="btns">
           @if (canNext) {
             <button class="go" (click)="next()">▶ Próxima fase</button>
@@ -47,3 +49,9 @@
     }
   </div>
 </div>
+@if (laughOpen()) {
+  <app-laugh (closed)="laughOpen.set(false)" />
+}
+@if (funnyOpen()) {
+  <app-funny (closed)="funnyOpen.set(false)" />
+}

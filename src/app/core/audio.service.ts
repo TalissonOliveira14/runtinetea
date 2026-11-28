@@ -3,7 +3,10 @@ import { Injectable, signal } from '@angular/core';
 export type Sfx =
   | 'chime' | 'fanfare' | 'pop' | 'whoosh' | 'sparkle'
   | 'open' | 'close' | 'munch' | 'scrub' | 'flush' | 'yawn'
-  | 'honk' | 'brake' | 'bark' | 'slide';
+  | 'honk' | 'brake' | 'bark' | 'slide'
+  | 'quack' | 'cluck' | 'boing' | 'giggle' | 'splash' | 'star'
+  | 'burp' | 'toot' | 'sneeze' | 'splat' | 'squeak' | 'clown' | 'laugh'
+  | 'boingDeep' | 'deflate' | 'meow' | 'slurp';
 
 interface Mood { root: number; bpm: number }
 
@@ -172,6 +175,16 @@ export class AudioService {
 
   // ------------------------------------------------------------ efeitos
 
+  /** barulhinho de encher: fica mais agudo a cada toque (step 1..5) */
+  inflate(step: number): void {
+    const c = this.ctx;
+    if (!c || !this.sfxOn() || c.state !== 'running') return;
+    const t = c.currentTime;
+    const f = 260 + step * 95;
+    this.tone(f, f * 1.28, t, 0.2, 'sine', 0.38);
+    this.noiseBurst(t, 0.18, 'lowpass', 1200 + step * 200, 600, 0.1, 0.6);
+  }
+
   sfx(name: Sfx): void {
     const c = this.ctx;
     if (!c || !this.sfxOn() || c.state !== 'running') return;
@@ -189,6 +202,76 @@ export class AudioService {
         break;
       case 'pop':
         this.tone(350, 900, t, 0.12, 'sine', 0.5);
+        break;
+      case 'boingDeep': // cone-trampolim: mola grave
+        this.tone(70, 300, t, 0.3, 'sine', 0.55);
+        this.tone(300, 90, t + 0.3, 0.35, 'sine', 0.45);
+        this.tone(150, 150, t, 0.5, 'triangle', 0.12);
+        break;
+      case 'deflate': // balão esvaziando: pffffrrrr
+        this.tone(900, 180, t, 0.9, 'sawtooth', 0.12);
+        this.noiseBurst(t, 0.9, 'highpass', 3000, 900, 0.22, 0.6);
+        break;
+      case 'meow':
+        this.tone(560, 820, t, 0.16, 'triangle', 0.26);
+        this.tone(820, 480, t + 0.16, 0.24, 'triangle', 0.24);
+        break;
+      case 'slurp': // lambida
+        this.noiseBurst(t, 0.45, 'bandpass', 500, 1800, 0.3, 1.2);
+        this.tone(220, 420, t, 0.4, 'sine', 0.2);
+        break;
+      case 'burp': // arroto de desenho: grave e molhadinho
+        this.tone(130, 62, t, 0.55, 'sawtooth', 0.3);
+        this.tone(138, 70, t + 0.02, 0.5, 'square', 0.12);
+        this.noiseBurst(t, 0.4, 'lowpass', 500, 140, 0.18, 0.7);
+        break;
+      case 'toot': // "pum" engraçado, em três tempos
+        [0, 0.16, 0.34].forEach((d, i) => {
+          this.tone(150 - i * 18, 95 - i * 10, t + d, 0.15, 'sawtooth', 0.26);
+          this.noiseBurst(t + d, 0.12, 'bandpass', 380, 220, 0.12, 0.8);
+        });
+        break;
+      case 'sneeze': // a-a-atchim
+        this.tone(380, 640, t, 0.22, 'triangle', 0.22);
+        this.tone(430, 760, t + 0.3, 0.22, 'triangle', 0.24);
+        this.noiseBurst(t + 0.62, 0.3, 'bandpass', 2600, 700, 0.42, 0.9);
+        this.tone(220, 110, t + 0.62, 0.25, 'sawtooth', 0.12);
+        break;
+      case 'splat': // torta na cara
+        this.noiseBurst(t, 0.26, 'lowpass', 1100, 180, 0.5, 0.8);
+        this.tone(190, 55, t, 0.2, 'sine', 0.38);
+        break;
+      case 'squeak': // patinho de borracha (suave, nada agudo demais)
+        this.tone(640, 980, t, 0.09, 'sine', 0.28);
+        this.tone(980, 760, t + 0.09, 0.07, 'sine', 0.2);
+        break;
+      case 'clown': // buzina de palhaço
+        this.tone(520, 500, t, 0.14, 'square', 0.16);
+        this.tone(390, 380, t + 0.17, 0.2, 'square', 0.16);
+        break;
+      case 'laugh': // risadinha de bebê (hi-hi-hi)
+        for (let i = 0; i < 7; i++) this.tone(660 + (i % 2) * 150, 740 + (i % 2) * 150, t + i * 0.085, 0.07, 'sine', 0.2 * (1 - i * 0.1));
+        break;
+      case 'quack':
+        [0, 0.17].forEach((d) => this.tone(430, 250, t + d, 0.13, 'sawtooth', 0.22));
+        break;
+      case 'cluck':
+        [0, 0.09, 0.18].forEach((d) => this.tone(760, 520, t + d, 0.06, 'square', 0.16));
+        break;
+      case 'boing':
+        this.tone(160, 640, t, 0.28, 'sine', 0.5);
+        this.tone(640, 220, t + 0.28, 0.25, 'sine', 0.4);
+        break;
+      case 'giggle':
+        [0, 1, 2, 3, 4].forEach((i) => this.tone(620 + (i % 2) * 180, 700 + (i % 2) * 180, t + i * 0.085, 0.07, 'sine', 0.3));
+        break;
+      case 'splash':
+        this.noiseBurst(t, 0.35, 'bandpass', 900, 2600, 0.4, 0.8);
+        this.tone(500, 180, t, 0.18, 'sine', 0.3);
+        break;
+      case 'star':
+        this.tone(988, 988, t, 0.1, 'triangle', 0.35);
+        this.tone(1318.5, 1318.5, t + 0.09, 0.25, 'triangle', 0.35);
         break;
       case 'whoosh':
         this.noiseBurst(t, 0.4, 'bandpass', 300, 1800, 0.35, 0.8);

@@ -8,6 +8,7 @@
       <button class="tg" [class.on]="voice.enabled()" (click)="toggleVoice()">🗣️ Voz</button>
       <button class="tg" [class.on]="s.calmMotion" (click)="toggle('calmMotion')">🌿 Movimento calmo</button>
       <button class="tg" [class.on]="s.freeOrder" (click)="toggle('freeOrder')">🧭 Eu escolho a ordem</button>
+      <button class="tg" [class.on]="s.surprises" (click)="toggle('surprises')">🐥 Bichinhos surpresa</button>
       @if (canFullscreen) {
         <button class="tg" (click)="fullscreen()">⛶ Tela cheia</button>
       }
@@ -44,19 +45,13 @@
     </div>
 
     <hr />
-    <h3>👨‍👩‍👧 Painel dos pais</h3>
-    @if (!parentOpen()) {
-      <p class="small">Para abrir, responda: quanto é <b>{{ question }}</b>?</p>
-      <div class="row">
-        <input #ans type="number" inputmode="numeric" [value]="answer()" (input)="answer.set(ans.value)" (keydown.enter)="unlockParents()" />
-        <button class="alt" (click)="unlockParents()">Abrir</button>
-      </div>
-    } @else {
-      <pre class="report">{{ report() }}</pre>
-      <div class="row">
-        <button class="alt" (click)="copy()">{{ copied() ? '✔ Copiado' : '📋 Copiar relatório' }}</button>
-        <button class="danger" (click)="reset()">{{ confirmReset() ? 'Toque de novo para apagar tudo' : '🗑️ Apagar progresso' }}</button>
-      </div>
-    }
+    <h3>🔐 Painel dos pais</h3>
+    <p class="small">Cadastro, crianças, recomeçar fases, relatório, plano e ciência por trás do jogo. Pede o PIN dos pais.</p>
+    <div class="row">
+      <button class="alt" (click)="parentOpen.set(true)">🔐 Abrir o painel</button>
+    </div>
   </div>
 </div>
+@if (parentOpen()) {
+  <app-parent (closed)="parentOpen.set(false)" />
+}

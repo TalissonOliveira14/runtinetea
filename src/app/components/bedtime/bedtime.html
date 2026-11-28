@@ -1,0 +1,48 @@
+<div class="sheet" role="dialog" aria-label="História de dormir">
+  @switch (stage()) {
+    @case ('pick') {
+      <h3>🌙 Qual história a {{ who }} vai contar?</h3>
+      <div class="cards">
+        @for (s of stories; track s.id) {
+          <button class="card" data-nohear [class.heard]="heard(s.id)" [class.sel]="selected() === s" (click)="tapCard(s)" [attr.aria-label]="fmt(s.title)">
+            <span class="ic">{{ s.icon }}</span>
+            <b>{{ fmt(s.title) }}</b>
+            @if (heard(s.id)) {
+              <i class="tick">✔</i>
+            }
+          </button>
+        }
+        <button class="card surprise" data-hear="Surpresa" (click)="surprise()">
+          <span class="ic">🎲</span>
+          <b>Surpresa!</b>
+        </button>
+      </div>
+      @if (selected(); as sel) {
+        <button class="tellgo" data-nohear (click)="choose(sel)">▶ Contar: {{ fmt(sel.title) }}</button>
+      }
+      <button class="skip" (click)="stop()">Hoje sem história</button>
+    }
+    @default {
+      <div class="mom">{{ who === 'vovó' ? '👵' : '👩' }} A {{ who }} conta: <b>{{ fmt(story()!.title) }}</b></div>
+      <div class="page">
+        <div class="pic">{{ stage() === 'end' ? '💤' : current().icon }}</div>
+        <p class="txt">{{ text() }}</p>
+      </div>
+      <div class="dots">
+        @for (p of pages(); track $index) {
+          <i [class.on]="$index === page()" [class.past]="$index < page()"></i>
+        }
+      </div>
+      <div class="ctrl">
+        <button (click)="prev()" aria-label="Voltar">⏮</button>
+        @if (paused()) {
+          <button class="main" (click)="play()" aria-label="Continuar">▶</button>
+        } @else {
+          <button class="main" (click)="pause()" aria-label="Pausar">⏸</button>
+        }
+        <button (click)="next()" aria-label="Avançar">⏭</button>
+        <button class="end" (click)="stop()">🌙 Terminar</button>
+      </div>
+    }
+  }
+</div>

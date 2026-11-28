@@ -1,8 +1,8 @@
 <div class="wrap">
   <div class="card">
-    <div class="title">{{ routine.room().icon }} {{ routine.room().name }}</div>
+    <div class="title">{{ routine.room().icon }} {{ routine.t(routine.room().name) }}</div>
     <div class="big" (click)="read()">{{ pages()[page()].icon }}</div>
-    <p class="text" (click)="read()">{{ pages()[page()].text }}</p>
+    <p class="text" (click)="read()">{{ routine.t(pages()[page()].text) }}</p>
     <button class="hear" (click)="read()">🔊 Ouvir de novo</button>
     <div class="dots">
       @for (p of pages(); track $index) {

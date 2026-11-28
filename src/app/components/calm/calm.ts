@@ -1,3 +1,4 @@
+import { HearDirective } from '../../core/hear.directive';
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { RoutineService } from '../../core/routine.service';
 import { VoiceService } from '../../core/voice.service';
@@ -6,6 +7,7 @@ import { VoiceService } from '../../core/voice.service';
 @Component({
   selector: 'app-calm',
   standalone: true,
+  imports: [HearDirective],
   templateUrl: './calm.html',
   styleUrl: './calm.scss'
 })

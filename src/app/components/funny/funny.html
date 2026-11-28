@@ -1,0 +1,29 @@
+<div class="wrap" role="dialog" aria-label="Cena engraçada">
+  <div class="card">
+    <div class="title">🎬 {{ scene().title }}</div>
+    <div class="stage" [style.background]="scene().sky" [style.--ms]="moveMs() + 'ms'">
+      <div class="ground"></div>
+      @for (a of actors(); track a.id) {
+        <div
+          class="actor"
+          [style.left.%]="a.x"
+          [style.top.%]="a.y"
+          [style.opacity]="a.o ?? 1"
+          [style.--sc]="a.s ?? 1"
+          [style.--rot]="(a.r ?? 0) + 'deg'"
+          [class.flip]="a.flip"
+        >
+          <span [class]="'em ' + (a.move ?? '')">{{ a.emoji }}</span>
+        </div>
+      }
+    </div>
+    <p class="cap">{{ caption() || '...' }}</p>
+    <div class="ctrl">
+      @if (finished()) {
+        <button class="go" (click)="replay()">🔁 Ver de novo</button>
+        <button class="go alt" (click)="pick()">🎬 Outra cena</button>
+      }
+      <button class="close" (click)="close()">✔ Fechar</button>
+    </div>
+  </div>
+</div>

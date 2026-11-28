@@ -1,14 +1,16 @@
+import { HearDirective } from '../../core/hear.directive';
 import { Component, inject, signal } from '@angular/core';
 import { RoutineService } from '../../core/routine.service';
 import { ProgressService, Settings } from '../../core/progress.service';
 import { AudioService } from '../../core/audio.service';
 import { VoiceService } from '../../core/voice.service';
 import { GameEngineService, CharacterType } from '../../core/game-engine';
-import { ROOMS } from '../../scenes/rooms';
+import { ParentComponent } from '../parent/parent';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
+  imports: [HearDirective, ParentComponent],
   templateUrl: './settings.html',
   styleUrl: './settings.scss'
 })
@@ -19,15 +21,8 @@ export class SettingsComponent {
   voice = inject(VoiceService);
   engine = inject(GameEngineService);
 
-  // Painel dos pais: protegido por uma conta (a criança pequena não passa)
+  // Painel dos pais de verdade (cadastro + PIN), o mesmo do mapa e do início
   parentOpen = signal(false);
-  private a = 6 + Math.floor(Math.random() * 4);
-  private b = 6 + Math.floor(Math.random() * 4);
-  question = `${this.a} × ${this.b}`;
-  answer = signal('');
-  report = signal('');
-  copied = signal(false);
-  confirmReset = signal(false);
 
   colors = [0, 0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x06b6d4, 0xa855f7, 0xec4899];
   pets: { type: CharacterType; icon: string }[] = [
@@ -58,7 +53,7 @@ export class SettingsComponent {
     this.voice.toggle();
     this.progress.setSetting('voice', this.voice.enabled());
   }
-  toggle(key: 'calmMotion' | 'freeOrder'): void {
+  toggle(key: 'calmMotion' | 'freeOrder' | 'surprises'): void {
     this.progress.setSetting(key, !this.s[key]);
     this.engine.applySettings();
   }
@@ -92,35 +87,5 @@ export class SettingsComponent {
   goMap(): void {
     this.close();
     this.engine.goMap();
-  }
-
-  unlockParents(): void {
-    if (Number(this.answer()) !== this.a * this.b) {
-      this.answer.set('');
-      return;
-    }
-    const names: Record<string, string> = {};
-    ROOMS.forEach((r) => (names[r.id] = r.name));
-    this.report.set(this.progress.report(this.routine.childName(), names));
-    this.parentOpen.set(true);
-  }
-
-  async copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.report());
-      this.copied.set(true);
-    } catch {
-      /* sem permissão: o texto está na tela para copiar à mão */
-    }
-  }
-
-  reset(): void {
-    if (!this.confirmReset()) {
-      this.confirmReset.set(true);
-      return;
-    }
-    this.progress.reset();
-    this.confirmReset.set(false);
-    this.parentOpen.set(false);
   }
 }

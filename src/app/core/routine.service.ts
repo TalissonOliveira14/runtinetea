@@ -1,5 +1,6 @@
+import { famText } from './family';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { ROOMS } from '../scenes/rooms';
+import { ROOMS } from '../scenes/catalog';
 import { ProgressService } from './progress.service';
 
 const XP_STEP = 10;
@@ -22,6 +23,10 @@ export class RoutineService {
   private progress = inject(ProgressService);
 
   readonly childName = signal(loadName());
+  /** troca "titia", "vovó" e "prima" pelos nomes escolhidos pelos pais */
+  t(text: string): string {
+    return famText(text);
+  }
   /** Qual tela está aberta */
   readonly screen = signal<Screen>('start');
   readonly started = computed(() => this.screen() === 'play');
@@ -39,6 +44,15 @@ export class RoutineService {
   readonly lastGain = signal(0);
   readonly helps = signal(0); // pedidos de ajuda nesta fase (repetir/mostre-me)
   readonly startedAt = signal(0);
+
+  /** história de dormir: open = tela aberta, done = a mamãe terminou de contar */
+  /** jogar juntos no mesmo aparelho: ids das crianças que se revezam (vazio = jogando sozinho) */
+  readonly together = signal<string[]>([]);
+  readonly turn = signal(0);
+
+  /** gag de tela cheia (ex.: o cachorrinho lambe a tela) */
+  readonly gag = signal<{ kind: 'lick'; id: number } | null>(null);
+  readonly bedtime = signal<{ open: boolean; done: boolean; who: string }>({ open: false, done: false, who: 'mamãe' });
 
   readonly busy = signal(false);
   readonly progressBar = signal(0);
@@ -89,6 +103,7 @@ export class RoutineService {
     this.helps.set(0);
     this.busy.set(false);
     this.progressBar.set(0);
+    this.bedtime.set({ open: false, done: false, who: 'mamãe' });
     this.startedAt.set(Date.now());
   }
 

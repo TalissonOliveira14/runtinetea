@@ -33,6 +33,35 @@ export function emojiSprite(emoji: string, size = 1): THREE.Sprite {
   return s;
 }
 
+/** Plaquinha com um nome (aparece em cima da titia, da vovó, do primo...) */
+export function labelSprite(text: string, bg = '#fde68a', fg = '#78350f'): THREE.Sprite {
+  const cv = document.createElement('canvas');
+  cv.width = 512;
+  cv.height = 128;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = bg;
+  g.beginPath();
+  g.roundRect(8, 16, 496, 96, 40);
+  g.fill();
+  g.lineWidth = 6;
+  g.strokeStyle = 'rgba(0,0,0,0.18)';
+  g.stroke();
+  let size = 64;
+  g.font = `900 ${size}px "Trebuchet MS","Segoe UI",sans-serif`;
+  while (g.measureText(text).width > 450 && size > 24) {
+    size -= 4;
+    g.font = `900 ${size}px "Trebuchet MS","Segoe UI",sans-serif`;
+  }
+  g.fillStyle = fg;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 68);
+  const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false });
+  const s = new THREE.Sprite(mat);
+  s.scale.set(1.5, 0.375, 1);
+  return s;
+}
+
 /** Sistema de partículas simples (água, espuma, vapor, brilhos) */
 export class Particles {
   readonly points: THREE.Points;
@@ -194,7 +223,12 @@ export class Fx {
     this.foam.clear();
     this.steam.clear();
     this.spark.clear();
-    this.popups.forEach((p) => this.group.remove(p.s));
+    this.popups.forEach((p) => {
+      this.group.remove(p.s);
+      const mat = p.s.material as THREE.SpriteMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+    });
     this.popups = [];
   }
 }

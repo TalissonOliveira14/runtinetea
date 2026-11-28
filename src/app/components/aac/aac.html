@@ -1,0 +1,29 @@
+<div class="wrap" role="dialog" aria-label="Falar com figuras">
+  <div class="top">
+    <div class="ttl">💬 Falar com figuras</div>
+    <button class="x" data-nohear aria-label="Fechar" (click)="close()">✖</button>
+  </div>
+  <div class="said" [class.on]="!!said()">
+    @if (said(); as s) {
+      <span class="big">{{ s.e }}</span>
+      <b>{{ s.s }}</b>
+    } @else {
+      <span class="hintt">Toque numa figura. O aparelho fala por você.</span>
+    }
+  </div>
+  <nav class="tabs">
+    @for (g of groups; track g.id) {
+      <button data-nohear [class.on]="group().id === g.id" (click)="group.set(g)" [attr.aria-label]="g.name">
+        <span>{{ g.icon }}</span><small>{{ g.name }}</small>
+      </button>
+    }
+  </nav>
+  <div class="grid">
+    @for (it of group().items; track it.l) {
+      <button class="tile" data-nohear (click)="say(it)" [attr.aria-label]="it.s">
+        <span class="em">{{ it.e }}</span>
+        <small>{{ it.l }}</small>
+      </button>
+    }
+  </div>
+</div>

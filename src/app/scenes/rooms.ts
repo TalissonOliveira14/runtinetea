@@ -1,26 +1,45 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
-import { emojiSprite } from './fx';
+import { CUSTOM_NPC_MODELS } from './custom-models';
+import { dressNpc } from './outfits';
+import { labelSprite, emojiSprite } from './fx';
 import { ClothBlanket } from './cloth';
 import { makePack } from './action-kit';
+import { famWord } from '../core/family';
+import type { Sfx } from '../core/audio.service';
 
 export const ROOM_W = 14; // x: -7 .. 7
 export const ROOM_D = 10; // z: -5 .. 5 (parede de fundo em z = -5, frente aberta para a câmera)
 
 export type Collider = [number, number, number, number]; // minX, maxX, minZ, maxZ
 
-export type ActionId =
-  | 'wake' | 'makeBed' | 'dress' | 'backpack'
-  | 'toilet' | 'washHands' | 'brush' | 'shower'
-  | 'fruit' | 'eat' | 'dishes' | 'cabinet'
-  | 'closeDoor' | 'lookBoth' | 'waitBus' | 'boardBus'
-  | 'storePack' | 'draw' | 'raiseHand' | 'lunch'
-  | 'fetch' | 'pet' | 'sandcastle' | 'slide'
-  | 'toys' | 'shoes' | 'plant' | 'book'
-  | 'pickBread' | 'pickMilk' | 'pickFruit' | 'pay'
-  | 'sitChair' | 'openMouth' | 'rinse' | 'sticker'
-  | 'lightsOff' | 'sleep';
+/** Chamado a cada quadro numa fase (semáforo, carros, poças...). Devolvido pelo `furnish`. */
+export interface RoomTick {
+  dt: number;
+  time: number; // segundos desde que a fase começou
+  player: THREE.Vector3;
+  /** coloca o personagem de volta num ponto seguro */
+  push(x: number, z: number): void;
+  /** fala devagar, no máximo 1 vez a cada 6 segundos (para não repetir) */
+  hint(text: string): void;
+  sfx(name: Sfx): void;
+  splash(x: number, z: number): void;
+  popup(emoji: string, x: number, y: number, z: number, size?: number): void;
+  sparkle(x: number, y: number, z: number): void;
+  confetti(x: number, z: number): void;
+  say(text: string): void;
+  /** o personagem é lançado/cai de um jeito engraçado (sem se machucar) */
+  fun(kind: 'launch' | 'tumble' | 'fall', dx?: number, dz?: number): void;
+  gag(kind: 'lick'): void;
+  shake(seconds: number): void;
+  props: Record<string, THREE.Object3D>;
+  colliders: Collider[];
+}
+export type RoomTickFn = (k: RoomTick) => void;
+
+/** Nome da ação (ver actions-*.ts). Texto livre: uma ação que não existe é pulada com um aviso no console. */
+export type ActionId = string;
 
 export interface StepDef {
   label: string;
@@ -32,6 +51,7 @@ export interface StepDef {
   action: ActionId;
   trigger?: 'move'; // começa ao mexer no joystick (ex.: acordar)
   auto?: boolean; // começa sozinha, pouco depois de virar a etapa atual
+  outfit?: string; // roupa que o personagem veste nesta etapa (ver outfits.ts)
 }
 
 export interface RoomDef {
@@ -54,7 +74,7 @@ export interface RoomDef {
   free?: boolean; // etapas independentes: a criança pode escolher a ordem
   night?: boolean; // luz fraca
   steps: StepDef[];
-  furnish: (b: Builder) => void;
+  furnish: (b: Builder) => void | RoomTickFn;
 }
 
 export const WORLDS = [
@@ -135,6 +155,7 @@ export class Builder {
         model.traverse((c) => {
           const m = c as THREE.Mesh;
           if (m.isMesh) {
+            m.userData['shared'] = true; // geometria/material vêm do cache: não descartar ao sair da sala
             m.castShadow = true;
             m.receiveShadow = true;
             const mats = Array.isArray(m.material) ? m.material : [m.material];
@@ -175,28 +196,34 @@ export class Builder {
 
 
   /** Personagem 3D articulado (Professora, Caixa, Dentista) com animação idle */
+  /** personagens da sala (pulam de alegria quando a fase termina) */
+  readonly npcList: THREE.Group[] = [];
+
   npc(
     propName: string,
     modelType: 'menina' | 'menino',
     x: number,
     z: number,
     rotY: number,
-    colors: { top?: number; pants?: number; hair?: number } = {}
+    colors: { top?: number; pants?: number; hair?: number } = {},
+    role?: 'vovo' | 'professora' | 'titia'
   ): THREE.Group {
     const g = this.pivot(propName, x, 0, z);
     g.rotation.y = rotY;
+    this.npcList.push(g);
     this.col(x - 0.35, x + 0.35, z - 0.35, z + 0.35);
     const loader = new FBXLoader();
     Promise.all([
-      loader.loadAsync(`assets/models/${modelType}.fbx`),
+      loader.loadAsync(`assets/models/${role && CUSTOM_NPC_MODELS.includes(role) ? role : modelType}.fbx`),
       loader.loadAsync('assets/models/idle.fbx'),
     ])
       .then(([fbx, idleFbx]) => {
         fbx.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(fbx, true);
         const rawH = box.max.y - box.min.y;
+        const targetH = role === 'vovo' ? 1.72 : 1.88; // a vovó é mais baixinha
         if (isFinite(rawH) && rawH > 0) {
-          fbx.scale.multiplyScalar(1.88 / rawH);
+          fbx.scale.multiplyScalar(targetH / rawH);
           fbx.updateMatrixWorld(true);
           const sb = new THREE.Box3().setFromObject(fbx, true);
           fbx.position.y -= sb.min.y;
@@ -219,6 +246,10 @@ export class Builder {
           if (Array.isArray(mesh.material) && mesh.material.length === 1) mesh.material = mesh.material[0];
         });
         g.add(fbx);
+        if (role && !CUSTOM_NPC_MODELS.includes(role)) {
+          g.updateMatrixWorld(true);
+          dressNpc(fbx, role, targetH);
+        }
         if (idleFbx.animations.length) {
           const boneNames: string[] = [];
           fbx.traverse((o) => { if ((o as THREE.Bone).isBone) boneNames.push(o.name); });
@@ -293,7 +324,7 @@ function checker(c1: number, c2: number): THREE.CanvasTexture {
   return tex;
 }
 
-export function buildRoom(def: RoomDef): { group: THREE.Group; colliders: Collider[]; props: Record<string, THREE.Object3D> } {
+export function buildRoom(def: RoomDef): { group: THREE.Group; colliders: Collider[]; props: Record<string, THREE.Object3D>; tick?: RoomTickFn } {
   const b = new Builder();
   const W = def.w ?? ROOM_W;
   const D = def.d ?? ROOM_D;
@@ -314,9 +345,10 @@ export function buildRoom(def: RoomDef): { group: THREE.Group; colliders: Collid
     b.box(0.3, 5, D + 0.3, def.wall, W / 2 + 0.15, 0, 0);
   }
 
-  def.furnish(b);
+  const tick = def.furnish(b) || undefined;
   b.group.userData['mixers'] = b.mixers;
-  return { group: b.group, colliders: b.colliders, props: b.props };
+  b.group.userData['npcs'] = b.npcList;
+  return { group: b.group, colliders: b.colliders, props: b.props, tick };
 }
 
 // ------------------------------------------------------------------ cômodos
@@ -378,6 +410,20 @@ function bedroom(b: Builder, night: boolean): void {
   // mochila 3D no chão
   const pack = b.pivot('pack', 5, 0, 2.8);
   pack.add(makePack());
+
+  if (night) {
+    // mamãe: aparece ao lado da cama na hora da história
+    const mom = b.npc('mom', 'menina', -2.75, -3.5, -Math.PI / 2, { top: 0xf472b6, pants: 0x6d28d9, hair: 0x5c2d16 });
+    mom.visible = false;
+    // criado-mudo com abajur (a mamãe apaga antes de a criança dormir)
+    b.glb('sideTable', -2.9, 0, -4.45, { targetW: 0.9, targetH: 0.8, targetD: 0.7, collide: true });
+    const lamp = b.pivot('lamp', -2.9, 0.8, -4.45);
+    b.glb('lampRoundTable', 0, 0, 0, { targetW: 0.45, targetH: 0.7, targetD: 0.45, parent: lamp });
+    const glow = new THREE.PointLight(0xfde68a, 5, 8, 2);
+    glow.position.set(0, 0.55, 0.1);
+    lamp.add(glow);
+    lamp.userData['glow'] = glow;
+  }
 }
 
 export const ROOMS: RoomDef[] = [
@@ -396,7 +442,7 @@ export const ROOMS: RoomDef[] = [
     steps: [
       { label: 'Levantar da cama', icon: '🛏️', say: 'Bom dia, {nome}! Hora de acordar. Mexa o joystick para levantar da cama.', x: -2.6, z: -2.4, look: [-4.6, -3], action: 'wake', trigger: 'move' },
       { label: 'Arrumar a cama', icon: '✨', say: '{nome}, está na hora de arrumar a cama. Pegue o lençol e arrume.', x: -4.6, z: -0.4, look: [-4.6, -2.5], action: 'makeBed' },
-      { label: 'Trocar de roupa', icon: '👕', say: 'Agora, troque de roupa. Vá até o guarda-roupa.', x: 3.5, z: -2.6, look: [3.5, -4.2], action: 'dress' },
+      { label: 'Trocar de roupa', icon: '👕', say: 'Agora, troque de roupa. Vá até o guarda-roupa.', x: 3.5, z: -2.6, look: [3.5, -4.2], action: 'dress', outfit: 'uniforme' },
       { label: 'Pegar a mochila', icon: '🎒', say: 'Pegue a sua mochila para ir à escola.', x: 5, z: 2.1, look: [5, 2.8], action: 'backpack' },
     ],
     furnish: (b) => bedroom(b, false),
@@ -590,7 +636,8 @@ export const ROOMS: RoomDef[] = [
     floor: 0xe7c9a9,
     wall: 0xfef3c7,
     steps: [
-      { label: 'Guardar a mochila', icon: '🎒', say: '{nome}, guarde a mochila no armário.', x: -4.9, z: -1.5, look: [-6.4, -1.5], action: 'storePack' },
+      { label: 'Dar bom dia à professora', icon: '👋', say: '{nome}, vá até a professora e dê bom dia.', x: 2.6, z: -1.9, look: [2.6, -3.4], action: 'bomDiaProf' },
+      { label: 'Guardar a mochila', icon: '🎒', say: 'Agora, guarde a mochila no armário.', x: -4.9, z: -1.5, look: [-6.4, -1.5], action: 'storePack' },
       { label: 'Desenhar', icon: '🖍️', say: 'Vá até a sua carteira e desenhe no caderno.', x: -1.0, z: 1.7, look: [-1, 0.8], action: 'draw' },
       { label: 'Falar com a professora', icon: '🙋', say: 'Vá para a rodinha e levante a mão para falar com a professora.', x: 1.0, z: 2.0, look: [2.6, -3.4], action: 'raiseHand' },
       { label: 'Hora do lanche', icon: '🥪', say: 'Hora do lanche! Sente na carteira e coma.', x: 3.0, z: 1.7, look: [3, 0.8], action: 'lunch' },
@@ -607,7 +654,10 @@ export const ROOMS: RoomDef[] = [
 
       // professora 3D articulada + mesa 3D Kenney
       b.glb('desk', 4.2, 0, -4.2, { targetW: 1.8, targetH: 0.9, targetD: 0.9, collide: true });
-      b.npc('teacher', 'menina', 2.6, -3.4, 0, { top: 0x9333ea, pants: 0x1e3a8a, hair: 0x5c2d16 });
+      const teacher = b.npc('teacher', 'menina', 2.6, -3.4, 0, { top: 0x9333ea, pants: 0x1e3a8a, hair: 0x5c2d16 }, 'professora');
+      const tag = labelSprite(famWord('professora'), '#ddd6fe', '#4c1d95');
+      tag.position.set(0, 2.32, 0);
+      teacher.add(tag);
 
       // estantes 3D abertas para guardar mochilas
       b.glb('bookcaseOpen', -6.3, 0, -2.5, { rotY: Math.PI / 2, targetW: 1.8, targetH: 2.5, targetD: 0.9, collide: true });
@@ -777,19 +827,19 @@ export const ROOMS: RoomDef[] = [
   {
     id: 'noite',
     world: 3,
-    story: [{ icon: '🌙', text: 'À noite é hora de dormir.' }, { icon: '📖', text: 'Eu visto o pijama e leio uma história.' }, { icon: '💡', text: 'Eu apago a luz e durmo bem.' }],
+    story: [{ icon: '🌙', text: 'À noite é hora de dormir.' }, { icon: '👕', text: 'Eu visto o pijama.' }, { icon: '📖', text: 'Eu deito, e a mamãe conta uma história.' }, { icon: '💡', text: 'A mamãe apaga a luz, e eu durmo bem.' }],
     name: 'Hora de dormir',
     icon: '🌙',
-    intro: 'Já é noite. Está na hora de dormir.',
+    intro: 'Já é noite. Está na hora de dormir. A mamãe vem contar uma história.',
     sky: 0x1e1b4b,
     night: true,
     floor: 0xd9a066,
     wall: 0x93c5fd,
     steps: [
-      { label: 'Vestir o pijama', icon: '👕', say: '{nome}, vá até o guarda-roupa e vista o pijama.', x: 3.5, z: -2.6, look: [3.5, -4.2], action: 'dress' },
-      { label: 'Ler uma história', icon: '📖', say: 'Agora, pegue um livro e leia uma história.', x: -1.2, z: -2.7, look: [-1.2, -3.7], action: 'book' },
-      { label: 'Apagar a luz', icon: '💡', say: 'Vá até o interruptor e apague a luz.', x: 0.9, z: -3.0, look: [0.9, -5], action: 'lightsOff' },
-      { label: 'Dormir', icon: '😴', say: 'Pronto! Agora, deite na cama e durma bem.', x: -2.6, z: -2.4, look: [-4.6, -3], action: 'sleep' },
+      { label: 'Vestir o pijama', icon: '👕', say: '{nome}, vá até o guarda-roupa e vista o pijama.', x: 3.5, z: -2.6, look: [3.5, -4.2], action: 'dress', outfit: 'pijama' },
+      { label: 'Deitar e ouvir a história', icon: '📖', say: 'Agora, pegue o livro e deite na cama. A mamãe vai contar uma história.', x: -1.2, z: -2.7, look: [-1.2, -3.7], action: 'bedtimeStory' },
+      { label: 'A mamãe apaga a luz', icon: '💡', say: 'Fique deitadinho. A mamãe vai apagar a luz.', x: -4.6, z: -2.4, look: [-4.6, -1], action: 'momLights', auto: true },
+      { label: 'Dormir', icon: '😴', say: 'Feche os olhinhos e durma bem.', x: -4.6, z: -2.4, look: [-4.6, -1], action: 'sleepNow', auto: true },
     ],
     furnish: (b) => {
       bedroom(b, true);

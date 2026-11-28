@@ -38,6 +38,10 @@ export interface ActionCtx {
   release(): THREE.Object3D | undefined;
   discard(): void;
   recolorTop(hex: number): void;
+  /** troca de roupa de verdade, com brilho mágico (pijama, uniforme, visita, festa...) */
+  setOutfit(id: string): void;
+  /** roupa que a etapa atual veste (campo `outfit` da etapa) */
+  outfit?: string;
   setVisible(v: boolean): void;
   wearBackpack(o: THREE.Object3D): void;
   unwearBackpack(): THREE.Object3D | undefined;
@@ -54,11 +58,21 @@ export interface ActionCtx {
   setLight(f: number): void;
   once(key: string, fn: () => void): void;
   every(key: string, dt: number, interval: number, fn: () => void): void;
+  /** true quando o "Mostre-me" está executando a etapa (a história da mamãe, por exemplo, é pulada) */
+  demo: boolean;
+  /** abre a tela em que a mamãe conta uma história de dormir */
+  openStory(who?: string): void;
+  /** a história terminou? */
+  storyDone(): boolean;
+  /** onda de partículas no chão (poça, respingo) */
+  splash(x: number, z: number): void;
 }
 
 export interface Action {
   duration: number;
   ownsMove?: boolean; // a ação controla a posição do personagem
+  /** enquanto devolver true, a ação continua depois do tempo previsto (ex.: esperar a história acabar) */
+  hold?(c: ActionCtx): boolean;
   start?(c: ActionCtx): void;
   update(c: ActionCtx, p: number, dt: number): void;
   end?(c: ActionCtx): void;

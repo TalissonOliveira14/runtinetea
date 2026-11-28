@@ -3,8 +3,11 @@ import { RoutineService } from '../../core/routine.service';
 import { ProgressService } from '../../core/progress.service';
 import { GameEngineService } from '../../core/game-engine';
 import { VoiceService } from '../../core/voice.service';
+import { FunnyComponent } from '../funny/funny';
+import { LaughComponent } from '../laugh/laugh';
+import { HearDirective } from '../../core/hear.directive';
 import { Question, questionsFor } from '../../core/quiz-bank';
-import { ROOMS } from '../../scenes/rooms';
+import { ROOMS, isUnlocked } from '../../scenes/catalog';
 
 type Opt = Question['opts'][number];
 
@@ -12,6 +15,7 @@ type Opt = Question['opts'][number];
 @Component({
   selector: 'app-level-end',
   standalone: true,
+  imports: [HearDirective, FunnyComponent, LaughComponent],
   templateUrl: './level-end.html',
   styleUrl: './level-end.scss'
 })
@@ -25,6 +29,8 @@ export class LevelEndComponent {
   qi = signal(0);
   stars = signal(0);
   newSticker = signal(false);
+  funnyOpen = signal(false);
+  laughOpen = signal(false);
   wrongNow = signal(0);
   chosen = signal(-1);
   correctNow = signal(false);
@@ -65,7 +71,13 @@ export class LevelEndComponent {
     this.wrongNow.set(0);
     this.chosen.set(-1);
     this.correctNow.set(false);
-    const list = [...this.q.opts];
+    let list = [...this.q.opts];
+    // para os pequenos (3 a 5 anos): só duas opções, a certa e uma errada
+    if (this.progress.profile().ageBand === 'peq' && list.length > 2) {
+      const right = list.find((o) => o.correct) ?? list[0];
+      const wrong = list.filter((o) => o !== right);
+      list = [right, wrong[Math.floor(Math.random() * wrong.length)]];
+    }
     for (let i = list.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [list[i], list[j]] = [list[j], list[i]];
@@ -74,12 +86,19 @@ export class LevelEndComponent {
     this.hear();
   }
 
+  /** a voz lê a pergunta e depois cada opção, para quem ainda não lê saber o que pode escolher */
   hear(): void {
-    this.voice.speak(this.q.say);
+    this.voice.speak(this.fmt(this.q.say + ' ' + this.opts().map((o, i) => `Opção ${i + 1}: ${this.optText(o)}.`).join(' ')));
+  }
+
+  optText(o: Opt): string {
+    return o.read ?? o.label.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim();
   }
 
   pick(o: Opt, i: number): void {
     if (this.correctNow()) return;
+    // dizer a opção escolhida ajuda a criança a ligar a figura com a palavra
+    this.voice.speak(this.optText(o), false);
     this.chosen.set(i);
     if (o.correct) {
       this.correctNow.set(true);
@@ -116,6 +135,8 @@ export class LevelEndComponent {
     this.stars.set(s);
     const secs = Math.round((Date.now() - this.routine.startedAt()) / 1000);
     this.progress.recordLevel(this.level.id, s, helps, secs);
+    // jogando juntos: todas as crianças da sala ganham o resultado da fase
+    this.routine.together().forEach((id) => this.progress.recordForChild(id, this.level.id, s, secs));
     // a ajuda vai diminuindo quando vai bem, e volta se precisar
     if (helps === 0) this.progress.adjustPrompt(-1);
     else if (helps >= 3) this.progress.adjustPrompt(1);
@@ -124,7 +145,7 @@ export class LevelEndComponent {
   }
 
   get canNext(): boolean {
-    return this.hasNext && this.progress.unlocked(this.routine.roomIndex() + 1, ROOMS.map((r) => r.id));
+    return this.hasNext && isUnlocked(this.routine.roomIndex() + 1, (id) => this.progress.stars(id));
   }
 
   next(): void {

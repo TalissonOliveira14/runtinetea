@@ -1,16 +1,13 @@
 {
-  "name": "Minha Rotina",
-  "short_name": "Rotina",
-  "description": "Jogo de rotinas diárias com voz, fases e desafios.",
-  "lang": "pt-BR",
+  "name": "RuntineTea",
+  "short_name": "RuntineTea",
+  "description": "Rotina lúdica e educativa para crianças",
   "start_url": "/",
-  "scope": "/",
-  "display": "fullscreen",
-  "orientation": "any",
+  "display": "standalone",
   "background_color": "#4f46e5",
   "theme_color": "#4f46e5",
   "icons": [
-    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

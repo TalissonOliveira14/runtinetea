@@ -7,11 +7,11 @@
  * o que continua grátis.
  */
 export const APP_CONFIG = {
-  appName: 'Minha Rotina',
+  appName: 'RuntineTea',
   /** E-mail de contato mostrado nos Termos e na Política de Privacidade (troque pelo seu) */
-  supportEmail: 'contato@exemplo.com.br',
+  supportEmail: 'talissonthiago@gmail.com',
   /** Nome de quem publica o app (troque pelo seu nome ou da empresa) */
-  publisher: 'Equipe Minha Rotina',
+  publisher: 'Talisson Oliveira',
   /** Crédito do desenvolvedor (aparece na tela inicial, no painel dos pais e nos relatórios) */
   developer: 'Talisson Oliveira',
   /** Planos ligados: o gratuito tem poucas fases, o Premium tem todas */
@@ -28,11 +28,11 @@ export const APP_CONFIG = {
   // ----- Premium: pagamento por Pix e comprovante pelo WhatsApp (troque pelos seus dados) -----
   premiumPrice: 'R$ 19,90 por mês',
   /** Chave Pix (CPF, CNPJ, e-mail, telefone ou aleatória) */
-  pixKey: '',
+  pixKey: '84987439243',
   /** Nome que aparece no Pix */
-  pixName: '',
+  pixName: 'Talisson Pereira de Oliveira',
   /** WhatsApp que recebe o comprovante, com país e DDD, só números (ex.: 5584999999999) */
-  whatsapp: '',
+  whatsapp: '5584987439243',
   /** versão dos textos legais: se mudar, os pais precisam aceitar de novo */
   legalVersion: 3,
 };

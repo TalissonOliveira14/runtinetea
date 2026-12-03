@@ -6,9 +6,10 @@
       <div class="gate" data-nohear>
         <p class="gt">👨‍👩‍👧 Antes de jogar, um adulto precisa criar a <b>conta dos pais</b>.</p>
         @if (cloud.enabled && !cloud.user()) {
-          <p class="gs">Use a conta Google do responsável para criar o cadastro ou entrar. É rápido e protege as crianças.</p>
+          <p class="gs">Use a conta Google do responsável. É rápido e protege as crianças.</p>
           <app-human />
-          <button class="go" [disabled]="!human.ok()" (click)="cloud.loginGoogle()">🔐 Criar conta ou entrar com Google</button>
+          <button class="go" [disabled]="!human.ok()" (click)="cloud.loginGoogle()">✨ Criar conta com Google</button>
+          <button class="parentbtn" [disabled]="!human.ok()" (click)="cloud.loginGoogle()">🔐 Já tenho conta — Entrar com Google</button>
           @if (cloud.message()) { <p class="note">{{ cloud.message() }}</p> }
         } @else {
           <p class="gs">{{ cloud.user() ? 'Falta só criar o PIN e aceitar os termos.' : 'Crie o cadastro e o PIN dos pais.' }}</p>

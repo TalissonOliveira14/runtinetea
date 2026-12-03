@@ -1,6 +1,7 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { AAC_FLAT } from '../../core/aac-data';
-import { REACTIONS, RoomService } from '../../core/room.service';
+import { MAX_DEVICES, REACTIONS, RoomService } from '../../core/room.service';
+import { GameEngineService } from '../../core/game-engine';
 import { AudioService } from '../../core/audio.service';
 import { VoiceService } from '../../core/voice.service';
 
@@ -16,9 +17,11 @@ import { VoiceService } from '../../core/voice.service';
 })
 export class RoomBarComponent implements OnDestroy {
   readonly room = inject(RoomService);
+  private engine = inject(GameEngineService);
   private audio = inject(AudioService);
   private voice = inject(VoiceService);
 
+  readonly max = MAX_DEVICES;
   open = signal(false);
   textValue = signal('');
   readonly reactions = REACTIONS;
@@ -44,6 +47,14 @@ export class RoomBarComponent implements OnDestroy {
   private stop = () => {};
   ngOnDestroy(): void {
     this.stop();
+  }
+
+  /** entra na mesma rotina que o amigo chamou */
+  joinInvite(): void {
+    const iv = this.room.invite();
+    if (!iv) return;
+    this.room.dismissInvite();
+    this.engine.startLevel(iv.ri);
   }
 
   react(e: string): void {

@@ -7,3 +7,11 @@
 .talk { justify-self: end; border: none; border-radius: 999px; padding: 8px 14px; background: #60a5fa; color: #fff; font-weight: 900; box-shadow: 0 4px 0 #2563eb; cursor: pointer; font-family: inherit; }
 .tray { background: rgba(255, 255, 255, 0.97); border-radius: 18px; padding: 8px; display: grid; gap: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); .emo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; button { border: none; background: #f1f5f9; border-radius: 12px; font-size: 1.5rem; padding: 4px; cursor: pointer; } } .ph { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; button { border: none; background: #eef2ff; border-radius: 12px; padding: 4px 2px; display: grid; justify-items: center; cursor: pointer; font-family: inherit; span { font-size: 1.4rem; } small { font-size: 0.6rem; font-weight: 800; color: #3730a3; } } } .txt { display: flex; gap: 4px; input { flex: 1; min-width: 0; border: 2px solid #e2e8f0; border-radius: 12px; padding: 6px 8px; font-size: 0.9rem; font-family: inherit; } button { border: none; border-radius: 12px; background: #22c55e; color: #fff; font-weight: 900; padding: 0 12px; } } }
 @keyframes pop { from { transform: scale(0.85); opacity: 0; } }
+
+.team { font-size: 0.8rem; font-weight: 700; color: #3730a3; background: rgba(255, 255, 255, 0.92); border-radius: 10px; padding: 4px 8px; }
+.team .tb { height: 6px; background: #e2e8f0; border-radius: 4px; margin-top: 3px; overflow: hidden; }
+.team .tb i { display: block; height: 6px; background: #16a34a; transition: width 0.4s; }
+.invite { display: flex; align-items: center; gap: 6px; background: #fef3c7; border: 2px solid #f59e0b; border-radius: 12px; padding: 6px 8px; font-size: 0.85rem; }
+.invite button { border: 0; border-radius: 8px; background: #16a34a; color: #fff; font-weight: 700; padding: 6px 10px; cursor: pointer; min-height: 36px; }
+.invite button.no { background: #e2e8f0; color: #334155; }
+.talk.call { margin-bottom: 4px; }

@@ -30,3 +30,8 @@ h2 { margin: 4px 0 8px; color: #16a34a; font-size: 1.6rem; }
 .funny { display: block; width: 100%; margin: 10px 0 6px; border: none; border-radius: 18px; padding: 12px; font-weight: 900; font-size: 1.05rem; background: #fef08a; color: #713f12; box-shadow: 0 4px 0 #facc15; cursor: pointer; font-family: inherit; &:active { transform: translateY(3px); box-shadow: 0 1px 0 #facc15; } }
 
 .funny.crazy { background: #fbcfe8; color: #831843; box-shadow: 0 4px 0 #f472b6; margin-top: 4px; }
+
+.show { white-space: pre-line; line-height: 1.25; }
+.show.hide { opacity: 0.5; }
+.learned { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
+.learned span { background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem; font-weight: 600; }

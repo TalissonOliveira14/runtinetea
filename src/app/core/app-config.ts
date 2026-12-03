@@ -12,11 +12,29 @@ export const APP_CONFIG = {
   supportEmail: 'contato@exemplo.com.br',
   /** Nome de quem publica o app (troque pelo seu nome ou da empresa) */
   publisher: 'Equipe Minha Rotina',
-  billingEnabled: false,
-  /** quantas crianças cabem no plano gratuito (só vale quando billingEnabled = true) */
+  /** Crédito do desenvolvedor (aparece na tela inicial, no painel dos pais e nos relatórios) */
+  developer: 'Talisson Oliveira',
+  /** Planos ligados: o gratuito tem poucas fases, o Premium tem todas */
+  billingEnabled: true,
+  /** quantas crianças cabem no plano gratuito */
   freeMaxChildren: 2,
+  /** e no Premium */
+  premiumMaxChildren: 6,
+  /** a criança só joga depois que os pais criam a conta (ECA Digital: consentimento dos responsáveis) */
+  requireParent: true,
+  /** quantos aparelhos juntos numa sala online */
+  maxDevices: 6,
+
+  // ----- Premium: pagamento por Pix e comprovante pelo WhatsApp (troque pelos seus dados) -----
+  premiumPrice: 'R$ 19,90 por mês',
+  /** Chave Pix (CPF, CNPJ, e-mail, telefone ou aleatória) */
+  pixKey: '',
+  /** Nome que aparece no Pix */
+  pixName: '',
+  /** WhatsApp que recebe o comprovante, com país e DDD, só números (ex.: 5584999999999) */
+  whatsapp: '',
   /** versão dos textos legais: se mudar, os pais precisam aceitar de novo */
-  legalVersion: 2,
+  legalVersion: 3,
 };
 
 export type Feature = 'more_children' | 'laugh_corner' | 'family_levels' | 'bedtime_stories' | 'weekly_report';
@@ -36,12 +54,12 @@ export const PLANS: PlanInfo[] = [
     id: 'free',
     name: 'Gratuito',
     price: 'R$ 0',
-    perks: ['Todas as fases e histórias de hoje', 'Cantinho da Risada', 'Relatório para os pais', 'Sem anúncios'],
+    perks: ['10 fases da rotina do dia a dia', 'Até 2 crianças', 'Desafios de letras, números e memória', 'Relatório em PDF', 'Sem anúncios'],
   },
   {
     id: 'premium',
     name: 'Premium',
-    price: 'em breve',
-    perks: ['Mais crianças no mesmo aparelho', 'Fases novas todo mês', 'Cópia segura do progresso na nuvem', 'Relatórios para terapeutas'],
+    price: 'R$ 19,90 por mês',
+    perks: ['TODAS as fases (32): semana, mercado, dentista, festa, casa da titia e da vovó e mais', 'Até 6 crianças', 'Salas online com até 6 aparelhos', 'Fases novas', 'Suporte por WhatsApp'],
   },
 ];

@@ -2,6 +2,27 @@
   <div class="card">
     <div class="logo">🌈 Minha Rotina</div>
 
+    @if (needParent()) {
+      <div class="gate" data-nohear>
+        <p class="gt">👨‍👩‍👧 Antes de jogar, um adulto precisa criar a <b>conta dos pais</b>.</p>
+        @if (cloud.enabled && !cloud.user()) {
+          <p class="gs">Entre com a conta Google do responsável. É rápido e protege as crianças.</p>
+          <app-human />
+          <button class="go" [disabled]="!human.ok()" (click)="cloud.loginGoogle()">🔐 Entrar com Google</button>
+          @if (cloud.message()) { <p class="note">{{ cloud.message() }}</p> }
+        } @else {
+          <p class="gs">{{ cloud.user() ? 'Falta só criar o PIN e aceitar os termos.' : 'Crie o cadastro e o PIN dos pais.' }}</p>
+          <button class="go" (click)="parentOpen.set(true)">📝 Criar a conta dos pais</button>
+        }
+      </div>
+    } @else if (cloud.blocked()) {
+      <div class="gate" data-nohear>
+        <p class="gt">🚫 Esta conta está bloqueada.</p>
+        <p class="gs">Fale com o suporte: {{ cfg.supportEmail }}</p>
+        <button class="parentbtn" (click)="signOut(true)">Sair da conta</button>
+      </div>
+    } @else {
+
     @if (view() === 'pick') {
       <div class="group">
         <span>Quem vai jogar?</span>
@@ -29,6 +50,15 @@
     </label>
 
     <div class="group">
+      <span>Quantos anos você tem?</span>
+      <div class="ages">
+        @for (a of ages; track a) {
+          <button [class.on]="age() === a" (click)="age.set(a)" [attr.aria-label]="a + ' anos'">{{ a === 12 ? '12+' : a }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="group">
       <span>Quem vai jogar?</span>
       <div class="row">
         <button class="pick" [class.on]="avatar() === 'menino'" (click)="choose('menino')">👦<b>Menino</b></button>
@@ -53,8 +83,17 @@
     }
     <p class="note">🔊 Vamos falar com você. Ligue o som do aparelho!</p>
     }
+    }
   </div>
 </div>
+<div class="topbar" data-nohear>
+  @if (cloud.isAdmin()) { <button (click)="adminOpen.set(true)">🛠️ Painel do desenvolvedor</button> }
+  @if (cloud.user()) { <button (click)="parentOpen.set(true)" aria-label="Painel dos pais (sair da conta)">🔐 Pais</button> }
+</div>
+@if (outMsg()) {
+  <div class="outmsg" data-nohear>{{ outMsg() }} <button (click)="signOut(true)">Sair mesmo assim</button> <button (click)="outMsg.set('')">Cancelar</button></div>
+}
+@if (adminOpen()) { <app-admin (closed)="adminOpen.set(false)" /> }
 <div class="symrow">
   <button data-nohear aria-label="Somos todos diferentes" (click)="inclOpen.set(true)"><span class="rainbow">♾️</span><span>🌻</span><span>♿</span><span>🤟</span><b>Somos todos diferentes</b></button>
 </div>
@@ -64,3 +103,4 @@
 @if (parentOpen()) {
   <app-parent (closed)="parentOpen.set(false)" />
 }
+<div class="credit" data-nohear>Desenvolvido por <b>{{ cfg.developer }}</b></div>

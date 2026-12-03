@@ -12,18 +12,20 @@
       }
       @case ('quiz') {
         <div class="prog">Desafio {{ qi() + 1 }} de {{ questions.length }}</div>
-        @if (q.show) {
-          <div class="show" (click)="hear()">{{ q.show }}</div>
+        @if (shown) {
+          <div class="show" [class.hide]="hidden()" (click)="hear()">{{ shown }}</div>
         }
-        <p class="q" (click)="hear()">{{ q.say }}</p>
+        <p class="q" (click)="hear()">{{ hidden() && q.ask ? q.ask : q.say }}</p>
         <button class="hear" (click)="hear()">🔊 Ouvir a pergunta</button>
-        <div class="opts">
-          @for (o of opts(); track $index) {
-            <button class="opt" [class.ok]="correctNow() && chosen() === $index" [class.bad]="!correctNow() && chosen() === $index" [class.hint]="isHint(o)" (click)="pick(o, $index)">
-              {{ o.label }}
-            </button>
-          }
-        </div>
+        @if (optionsVisible) {
+          <div class="opts">
+            @for (o of opts(); track $index) {
+              <button class="opt" [class.ok]="correctNow() && chosen() === $index" [class.bad]="!correctNow() && chosen() === $index" [class.hint]="isHint(o)" (click)="pick(o, $index)">
+                {{ o.label }}
+              </button>
+            }
+          </div>
+        }
         @if (correctNow()) {
           <div class="yay">🌟</div>
         }
@@ -31,6 +33,11 @@
       @case ('final') {
         <div class="big">🏆</div>
         <h2>Muito bem!</h2>
+        @if (summary().length) {
+          <div class="learned">
+            @for (x of summary(); track x.name) { <span>{{ x.icon }} {{ x.name }} {{ x.ok }}/{{ x.tot }}</span> }
+          </div>
+        }
         <div class="stars">
           @for (s of [1, 2, 3]; track s) {
             <i [class.on]="s <= stars()" [style.animation-delay.s]="s * 0.25">★</i>

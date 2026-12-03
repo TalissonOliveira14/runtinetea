@@ -16,5 +16,6 @@
     "declaration": false,
     "experimentalDecorators": true,
     "importHelpers": true
-  }
+  },
+  "exclude": ["supabase", "node_modules", "dist", "src/**/*.spec.ts"]
 }

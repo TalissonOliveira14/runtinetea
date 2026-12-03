@@ -1,0 +1,157 @@
+<div class="map">
+  <header>
+    <div class="hello">🌈 Olá, {{ routine.childName() }}!</div>
+    <div class="chips">
+      <span>⭐ {{ progress.totalStars() }}</span>
+      <span>🔥 {{ progress.profile().streak }}</span>
+      <span>🏷️ {{ progress.profile().stickers.length }}/{{ rooms.length }}</span>
+    </div>
+    <div class="acts">
+      <button class="calm" (click)="openCalm()" aria-label="Cantinho da calma">🫧</button>
+      <button (click)="albumOpen.set(true)" aria-label="Figurinhas">🏷️</button>
+      <button (click)="openFamily()" aria-label="Nomes da família">👨‍👩‍👧</button>
+      <button (click)="funnyOpen.set(true)" aria-label="Cena engraçada">🎬</button>
+      <button (click)="laughOpen.set(true)" aria-label="Cantinho da risada">🤪</button>
+      <button (click)="inclOpen.set(true)" aria-label="Somos todos diferentes">🌈</button>
+      <button (click)="parentOpen.set(true)" aria-label="Painel dos pais">🔐</button>
+      <button (click)="openSettings()" aria-label="Ajustes">⚙️</button>
+    </div>
+  </header>
+  <div class="pills">
+    <button (click)="agendaOpen.set(true)">📋 Minha agenda</button>
+    <button (click)="aacOpen.set(true)">💬 Falar</button>
+    @if (progress.children().length > 1) {
+      @if (routine.together().length > 1) {
+        <button class="on" data-hear="Parar de jogar juntos" (click)="stopTogether()">👫 {{ togetherNames() }} ✖</button>
+      } @else {
+        <button (click)="openTogether()">👫 Jogar juntos</button>
+      }
+    }
+  </div>
+  <button class="today" [class.we]="today.weekend" (click)="speakToday()">
+    📅 Hoje é {{ today.name }}:
+    @if (today.weekend) { não tem aula! Dia de descansar 🏠 } @else { dia de escola 🏫 }
+    <span>🔊</span>
+  </button>
+  <button class="plan" (click)="speakPlan()">📅 {{ planLine() }} <span>🔊</span></button>
+
+  <div class="scroll">
+    @for (w of worlds; track w.id) {
+      <section>
+        <h2>{{ w.icon }} {{ routine.t(w.name) }}</h2>
+        <div class="levels">
+          @for (l of levelsOf(w.id); track l.i) {
+            <button class="lvl" [class.locked]="!unlocked(l.i)" (click)="play(l.i)">
+              <span class="ic">{{ unlocked(l.i) ? l.r.icon : '🔒' }}</span>
+              <b>{{ routine.t(l.r.name) }}</b>
+              <span class="st">
+                @for (s of [1, 2, 3]; track s) {
+                  <i [class.on]="s <= stars(l.i)">★</i>
+                }
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  @if (moodOpen()) {
+    <div class="modal">
+      <div class="box">
+        <h3>Como você está hoje?</h3>
+        <div class="moods">
+          @for (m of moods; track m.id) {
+            <button (click)="pickMood(m.id)"><span>{{ m.e }}</span><b>{{ m.l }}</b></button>
+          }
+        </div>
+        <button class="skip" (click)="moodOpen.set(false); routine.moodAsked.set(true)">Agora não</button>
+      </div>
+    </div>
+  }
+
+  @if (inclOpen()) {
+    <app-inclusion (closed)="inclOpen.set(false)" />
+  }
+  @if (aacOpen()) {
+    <app-aac (closed)="aacOpen.set(false)" />
+  }
+  @if (agendaOpen()) {
+    <app-agenda (closed)="agendaOpen.set(false)" />
+  }
+  @if (togetherOpen()) {
+    <div class="modal">
+      <div class="box fam">
+        <h3>👫 Jogar juntos</h3>
+        <p class="sub">Escolha 2 a 4 crianças. Elas se revezam: depois de cada passo, passa a vez para a próxima. No fim, todas ganham as estrelas da fase.</p>
+        <div class="tog">
+          @for (c of progress.children(); track c.id) {
+            <button [class.on]="sel().includes(c.id)" (click)="toggleTog(c.id)">
+              <span>{{ c.profile.avatar === 'menina' ? '👧' : '👦' }}</span>
+              <b>{{ c.name }}</b>
+              @if (sel().includes(c.id)) { <i>{{ sel().indexOf(c.id) + 1 }}º</i> }
+            </button>
+          }
+        </div>
+        <button class="go" [disabled]="sel().length < 2" (click)="startTogether()">▶ Começar</button>
+        <button class="skip" (click)="togetherOpen.set(false)">Cancelar</button>
+      </div>
+    </div>
+  }
+
+  @if (parentOpen()) {
+    <app-parent (closed)="parentOpen.set(false)" />
+  }
+
+  @if (laughOpen()) {
+    <app-laugh (closed)="laughOpen.set(false)" />
+  }
+
+  @if (funnyOpen()) {
+    <app-funny (closed)="funnyOpen.set(false)" />
+  }
+
+  @if (familyOpen()) {
+    <div class="modal">
+      <div class="box fam">
+        <h3>👨‍👩‍👧 Nossa família</h3>
+        <p class="sub">Escreva os nomes. O jogo vai falar com eles. Pode deixar em branco.</p>
+        <label>💛 Titia
+          <input type="text" maxlength="22" placeholder="titia" [value]="fTitia()" (input)="onType('titia', $event)" />
+        </label>
+        <label>👵 Vovó
+          <input type="text" maxlength="22" placeholder="vovó" [value]="fVovo()" (input)="onType('vovo', $event)" />
+        </label>
+        <label>🧒 Primo ou prima
+          <input type="text" maxlength="22" [placeholder]="fMenino() ? 'primo' : 'prima'" [value]="fPrimo()" (input)="onType('primo', $event)" />
+        </label>
+        <label>🧑‍🏫 Professora
+          <input type="text" maxlength="22" placeholder="professora" [value]="fProf()" (input)="onType('prof', $event)" />
+        </label>
+        <div class="gender">
+          <button [class.on]="fMenino()" (click)="fMenino.set(true)">👦 Primo</button>
+          <button [class.on]="!fMenino()" (click)="fMenino.set(false)">👧 Prima</button>
+        </div>
+        <button class="go" (click)="saveFamily()">✅ Pronto!</button>
+        <button class="skip" (click)="saveFamily(true)">Pular</button>
+      </div>
+    </div>
+  }
+
+  @if (albumOpen()) {
+    <div class="modal" (click)="albumOpen.set(false)">
+      <div class="box">
+        <h3>🏷️ Minhas figurinhas</h3>
+        <div class="album">
+          @for (r of rooms; track r.id) {
+            <div class="sticker" [class.got]="hasSticker(r.id)" (click)="hear(hasSticker(r.id) ? r.name : 'Termine esta fase para ganhar.')">
+              <span>{{ hasSticker(r.id) ? r.icon : '❔' }}</span>
+              <b>{{ r.name }}</b>
+            </div>
+          }
+        </div>
+        <button class="skip" (click)="albumOpen.set(false)">Fechar</button>
+      </div>
+    </div>
+  }
+</div>

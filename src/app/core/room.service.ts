@@ -1,5 +1,6 @@
-import { Injectable, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { AAC_FLAT } from './aac-data';
+import { APP_CONFIG } from './app-config';
 import { CloudService, SbChannel } from './cloud.service';
 import { ProgressService } from './progress.service';
 import { RoutineService } from './routine.service';
@@ -14,6 +15,18 @@ export interface Member {
   st: number; // passos feitos
   tot: number;
   done: boolean;
+  t?: number; // quando entrou (para limitar a sala)
+  ri?: number; // índice da fase em que está
+}
+
+/** Limite de aparelhos por sala (configurável em app-config.ts); quem passa do limite é avisado e sai */
+export const MAX_DEVICES = APP_CONFIG.maxDevices;
+
+export interface Invite {
+  from: string;
+  ri: number;
+  name: string;
+  icon: string;
 }
 
 export interface Bubble {
@@ -57,6 +70,22 @@ export class RoomService {
   readonly muted = signal<string[]>([]);
   readonly myKey = 'k' + Math.random().toString(36).slice(2, 8);
 
+  readonly invite = signal<Invite | null>(null);
+  private joinedAt = Date.now();
+  private inviteTimer?: number;
+  /** progresso do time: todos que estão na MESMA fase que eu (inclusive eu) */
+  readonly team = computed(() => {
+    const ri = this.routine.roomIndex();
+    const mine = this.routine.done();
+    const same = this.members().filter((m) => m.ri === ri);
+    const st = mine.filter(Boolean).length + same.reduce((a, m) => a + m.st, 0);
+    const tot = mine.length + same.reduce((a, m) => a + m.tot, 0);
+    const size = same.length + 1;
+    const allDone = this.routine.roomDone() && same.every((m) => m.done);
+    return { size, st, tot, pct: tot ? Math.round((st / tot) * 100) : 0, allDone };
+  });
+  private teamCheered = false;
+
   private ch?: SbChannel;
   private n = 1;
   private wasDone = false;
@@ -68,6 +97,14 @@ export class RoomService {
       this.routine.done();
       this.progress.activeId();
       if (this.connected()) void this.track();
+    });
+    effect(() => {
+      const t = this.team();
+      if (this.connected() && t.size >= 2 && t.allDone && !this.teamCheered) {
+        this.teamCheered = true;
+        this.push('Time', 'Todo o time terminou a rotina juntos!', '🏆');
+      }
+      if (!t.allDone) this.teamCheered = false;
     });
     effect(() => {
       const d = this.routine.roomDone();
@@ -119,8 +156,10 @@ export class RoomService {
     ch.on('broadcast', { event: 'say' }, (m) => this.onSay(m.payload));
     ch.on('broadcast', { event: 'text' }, (m) => this.onText(m.payload));
     ch.on('broadcast', { event: 'cheer' }, (m) => this.onCheer(m.payload));
+    ch.on('broadcast', { event: 'invite' }, (m) => this.onInvite(m.payload));
     ch.subscribe((status) => {
       if (status === 'SUBSCRIBED') {
+        this.joinedAt = Date.now();
         this.connected.set(true);
         this.code.set(code);
         void this.track();
@@ -141,6 +180,7 @@ export class RoomService {
     this.code.set('');
     this.members.set([]);
     this.feed.set([]);
+    this.invite.set(null);
   }
 
   private me(): Member {
@@ -156,6 +196,8 @@ export class RoomService {
       st: done.filter(Boolean).length,
       tot: done.length,
       done: this.routine.roomDone(),
+      t: this.joinedAt,
+      ri: idx,
     };
   }
 
@@ -170,9 +212,20 @@ export class RoomService {
   private syncMembers(): void {
     const st = this.ch?.presenceState() ?? {};
     const list: Member[] = [];
+    const order: { key: string; t: number }[] = [];
     for (const [key, metas] of Object.entries(st)) {
       const m = metas[metas.length - 1] as unknown as Member;
-      if (m && key !== this.myKey) list.push({ ...m, key });
+      if (!m) continue;
+      order.push({ key, t: Number(m.t) || 0 });
+      if (key !== this.myKey) list.push({ ...m, key });
+    }
+    // sala cheia: quem chegou depois dos 4 primeiros sai (a ordem é a mesma em todos os aparelhos)
+    order.sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
+    const rank = order.findIndex((o) => o.key === this.myKey);
+    if (rank >= MAX_DEVICES) {
+      this.leave();
+      this.error.set(`A sala já tem ${MAX_DEVICES} aparelhos. Peça para alguém sair ou crie outra sala.`);
+      return;
     }
     this.members.set(list);
   }
@@ -198,6 +251,26 @@ export class RoomService {
     void this.ch?.send({ type: 'broadcast', event: 'text', payload: { n: this.progress.activeName(), t: s } });
     this.push(this.progress.activeName(), s);
     return true;
+  }
+
+  /** Chama todos os amigos para jogar a MESMA rotina em que eu estou */
+  inviteAll(): void {
+    const ri = this.routine.roomIndex();
+    if (!ROOMS[ri]) return;
+    void this.ch?.send({ type: 'broadcast', event: 'invite', payload: { n: this.progress.activeName(), ri } });
+    this.push(this.progress.activeName(), `chamou todos para: ${ROOMS[ri].name}`, '📣');
+  }
+
+  private onInvite(p: { n?: string; ri?: number }): void {
+    const ri = Number(p?.ri);
+    if (!p?.n || !Number.isInteger(ri) || !ROOMS[ri] || this.isMuted(p.n)) return;
+    this.invite.set({ from: String(p.n).slice(0, 20), ri, name: ROOMS[ri].name, icon: ROOMS[ri].icon });
+    window.clearTimeout(this.inviteTimer);
+    this.inviteTimer = window.setTimeout(() => this.invite.set(null), 60000);
+  }
+
+  dismissInvite(): void {
+    this.invite.set(null);
   }
 
   private cheer(): void {

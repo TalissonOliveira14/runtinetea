@@ -1,16 +1,21 @@
 import { HearDirective } from '../../core/hear.directive';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { GameEngineService, CharacterType } from '../../core/game-engine';
 import { RoutineService } from '../../core/routine.service';
 import { ChildRec, ProgressService } from '../../core/progress.service';
 import { PlanService } from '../../core/plan.service';
+import { APP_CONFIG } from '../../core/app-config';
+import { CloudService } from '../../core/cloud.service';
+import { HumanService } from '../../core/human.service';
+import { HumanCheckComponent } from '../human/human';
+import { AdminComponent } from '../admin/admin';
 import { ParentComponent } from '../parent/parent';
 import { InclusionComponent } from '../inclusion/inclusion';
 
 @Component({
   selector: 'app-start',
   standalone: true,
-  imports: [HearDirective, ParentComponent, InclusionComponent],
+  imports: [HearDirective, ParentComponent, InclusionComponent, HumanCheckComponent, AdminComponent],
   templateUrl: './start.html',
   styleUrl: './start.scss'
 })
@@ -18,6 +23,22 @@ export class StartScreenComponent {
   private engine = inject(GameEngineService);
   private routine = inject(RoutineService);
   readonly progress = inject(ProgressService);
+  readonly cloud = inject(CloudService);
+  readonly human = inject(HumanService);
+  adminOpen = signal(false);
+  outMsg = signal('');
+  /** a criança só joga depois que os pais criaram a conta (e, com a nuvem ligada, entraram com o Google) */
+  readonly needParent = computed(() => APP_CONFIG.requireParent && !(this.progress.parent() && (!this.cloud.enabled || !!this.cloud.user())));
+  /** sair da conta (envia tudo para a nuvem antes de apagar a cópia do aparelho) */
+  async signOut(force = false): Promise<void> {
+    this.outMsg.set('');
+    if (!this.cloud.user()) {
+      this.progress.removeParent();
+      return;
+    }
+    const r = await this.cloud.signOutSafe(force);
+    if (r === 'unsynced') this.outMsg.set('Não consegui salvar na nuvem agora (sem internet?). Se sair mesmo assim, o progresso que ainda não foi enviado se perde.');
+  }
   private planSvc = inject(PlanService);
 
   /** 'pick' = escolher quem vai jogar; 'new' = cadastrar uma criança */
@@ -26,7 +47,11 @@ export class StartScreenComponent {
   inclOpen = signal(false);
   limitMsg = signal('');
 
+  readonly cfg = APP_CONFIG;
   name = signal('');
+  /** idade em anos (0 = ainda não escolheu). 12 vale para "12 ou mais" */
+  age = signal(0);
+  readonly ages = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   avatar = signal<CharacterType>(this.progress.profile().avatar);
   pets: { type: CharacterType; icon: string; label: string }[] = [
     { type: 'cachorro', icon: '🐶', label: 'Cão' },
@@ -66,17 +91,18 @@ export class StartScreenComponent {
     }
     this.limitMsg.set('');
     this.name.set('');
+    this.age.set(0);
     this.view.set('new');
   }
 
   canStart(): boolean {
-    return this.name().trim().length > 0;
+    return this.name().trim().length > 0 && this.age() > 0;
   }
 
   start(): void {
     if (!this.canStart()) return;
     // cada criança tem o próprio progresso
-    this.progress.addChild(this.name(), this.avatar() as 'menino' | 'menina', [...this.engine.activePets()]);
+    this.progress.addChild(this.name(), this.avatar() as 'menino' | 'menina', [...this.engine.activePets()], 'med', this.age());
     this.routine.setName(this.name());
     this.engine.begin(); // libera o som e a voz e abre o mapa de fases
   }

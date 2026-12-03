@@ -4,6 +4,14 @@ export interface Question {
   show?: string; // figura grande (emojis)
   opts: { label: string; read?: string; correct?: boolean }[];
   hint: string;
+  /** Educação: habilidade treinada (ex.: 'pt.letras'), usada para adaptar e medir o desenvolvimento */
+  skill?: string;
+  lvl?: number;
+  /** a figura de `show` some depois de `hideAfter` ms (jogos de memória); aí a voz faz a pergunta `ask` */
+  hideAfter?: number;
+  ask?: string;
+  /** a voz não lê as opções (treino de leitura): ela só fala a opção escolhida */
+  silentOpts?: boolean;
 }
 
 const o = (label: string, correct = false, read?: string) => ({ label, correct, read });

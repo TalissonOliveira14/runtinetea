@@ -1,4 +1,5 @@
-import { Injectable, NgZone, signal } from '@angular/core';
+import { Injectable, NgZone, signal, inject } from '@angular/core';
+import { LearningService } from './learning.service';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoutineService } from './routine.service';
@@ -218,6 +219,8 @@ export class GameEngineService {
       this.audio.unlock();
     }
   };
+
+  private learning = inject(LearningService);
 
   constructor(
     private ngZone: NgZone,
@@ -776,6 +779,7 @@ export class GameEngineService {
     this.root.updateMatrixWorld(true);
     const ctx = this.makeCtx(step, faceYaw, demo);
     this.act = { idx, demo, step, action, ctx, t: 0 };
+    if (!demo) this.startSound(step.action);
     this.sleeping = false;
     this.lastProgress = -1;
     this.ngZone.run(() => {
@@ -822,6 +826,32 @@ export class GameEngineService {
     if (p >= 1 && !a.action.hold?.(a.ctx)) this.finishAction();
   }
 
+  /** Som no começo de cada ação, para a rotina ter vida (tudo gerado por código) */
+  private startSound(action: string): void {
+    const A = this.audio;
+    const m: [RegExp, () => void][] = [
+      [/^(brush|rinse|shower|washHands)$/, () => A.sfx('bubble')],
+      [/^(eat|lunch|fruit|pickFruit|pickBread|pickMilk|dishes)$/, () => A.sfx('crunch')],
+      [/^(dress|shoes|backpack|storePack)$/, () => A.sfx('zip')],
+      [/^(knockVovo|titia1|bomDiaProf)$/, () => A.sfx('knock')],
+      [/^(ringBell|waitSignal|raiseHand)$/, () => A.sfx('bell')],
+      [/^(book|biblio\d|bedtimeStory|vovoStory|vovoStorySofa)$/, () => A.sfx('page')],
+      [/^(draw|licao\d)$/, () => A.sfx('pencil')],
+      [/^(dog|pet|fetch)$/, () => A.sfx('bark')],
+      [/^(pay)$/, () => A.sfx('coin')],
+      [/^(ducks)$/, () => A.sfx('quack')],
+      [/^(boardBus|boardCar|waitBus)$/, () => A.sfx('honk')],
+      [/^(closeDoor|cabinet)$/, () => A.sfx('close')],
+      [/^(openGate|openMouth)$/, () => A.sfx('open')],
+      [/^(sticker|plant)$/, () => A.sfx('sparkle')],
+      [/^(slide|sandcastle|toys|brin\d)$/, () => A.sfx('whoosh')],
+      [/^(wake|sleepNow|momLights)$/, () => A.sfx('yawn')],
+      [/^(festa\d)$/, () => A.sfx('whistle')],
+      [/^(cabelo\d)$/, () => A.sfx('whoosh')],
+    ];
+    m.find(([re]) => re.test(action))?.[1]();
+  }
+
   private finishAction(): void {
     const a = this.act!;
     this.act = undefined;
@@ -833,6 +863,8 @@ export class GameEngineService {
     this.cheer = 1.4;
     this.idleT = 0;
     this.audio.sfx('chime');
+    // um som engraçado de vez em quando, para a criança sorrir
+    if (Math.random() < 0.4) window.setTimeout(() => this.audio.sfx((['boop', 'tada', 'giggle', 'whistle'] as const)[Math.floor(Math.random() * 4)]), 450);
     this.fx.sparkle(new THREE.Vector3(this.root.position.x, this.charH * 0.9, this.root.position.z), 22);
     this.maybeSurprise();
     this.nextTurn();
@@ -844,10 +876,13 @@ export class GameEngineService {
       const roomFinished = this.routine.completeStep(a.idx);
       if (!roomFinished) {
         const praise = PRAISES[Math.floor(Math.random() * PRAISES.length)];
-        window.setTimeout(() => this.speakStep(this.fmt(praise) + ' '), 900);
+        const tip = this.learning.stepTip(this.routine.room().id, a.idx);
+        window.setTimeout(() => this.speakStep(this.fmt(praise) + ' ' + tip + ' '), 900);
         return;
       }
       this.audio.sfx('fanfare');
+      window.setTimeout(() => this.audio.sfx('applause'), 500);
+      window.setTimeout(() => this.audio.sfx('tada'), 1200);
       this.voice.speak(this.fmt(`Parabéns, {nome}! Você terminou: ${roomName}.`));
       const p = this.root.position;
       this.fx.confetti(p.x, 1.5, p.z, 110);

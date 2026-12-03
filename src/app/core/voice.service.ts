@@ -1,3 +1,4 @@
+import { adaptFor } from './adapt';
 import { famText } from './family';
 import { Injectable, NgZone, signal } from '@angular/core';
 import { AudioService } from './audio.service';
@@ -44,7 +45,7 @@ export class VoiceService {
     u.lang = 'pt-BR';
     if (this.voice) u.voice = this.voice;
     const band = this.progress.profile().ageBand;
-    u.rate = band === 'peq' ? 0.8 : band === 'gra' ? 1.0 : 0.9; // mais devagar para os pequenos
+    u.rate = (band === 'peq' ? 0.8 : band === 'gra' ? 1.0 : 0.9) * adaptFor(this.progress.profile()).voiceRate; // mais devagar para os pequenos e para quem precisa
     u.pitch = 1.15;
     u.volume = 1;
     u.onstart = () => this.ngZone.run(() => {

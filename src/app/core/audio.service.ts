@@ -6,7 +6,8 @@ export type Sfx =
   | 'honk' | 'brake' | 'bark' | 'slide'
   | 'quack' | 'cluck' | 'boing' | 'giggle' | 'splash' | 'star'
   | 'burp' | 'toot' | 'sneeze' | 'splat' | 'squeak' | 'clown' | 'laugh'
-  | 'boingDeep' | 'deflate' | 'meow' | 'slurp';
+  | 'boingDeep' | 'deflate' | 'meow' | 'slurp'
+  | 'bubble' | 'zip' | 'knock' | 'bell' | 'page' | 'pencil' | 'crunch' | 'coin' | 'boop' | 'tada' | 'applause' | 'trombone' | 'kiss' | 'whistle';
 
 interface Mood { root: number; bpm: number }
 
@@ -316,6 +317,60 @@ export class AudioService {
         break;
       case 'slide':
         this.noiseBurst(t, 1.2, 'bandpass', 2400, 500, 0.3, 0.8);
+        break;
+      case 'bubble': // bolhinhas de sabão: blop-blop-blop
+        [0, 0.12, 0.27, 0.39].forEach((d, i) => this.tone(500 + i * 130, 900 + i * 160, t + d, 0.09, 'sine', 0.32));
+        break;
+      case 'zip': // zíper subindo
+        for (let i = 0; i < 9; i++) this.noiseBurst(t + i * 0.035, 0.03, 'bandpass', 1800 + i * 260, 2400 + i * 260, 0.22, 3);
+        break;
+      case 'knock': // toc-toc na porta
+        [0, 0.2, 0.55].forEach((d) => {
+          this.tone(180, 90, t + d, 0.09, 'triangle', 0.55);
+          this.noiseBurst(t + d, 0.05, 'lowpass', 900, 400, 0.3, 0.7);
+        });
+        break;
+      case 'bell': // sininho de bicicleta / campainha
+        [0, 0.18].forEach((d) => {
+          this.tone(1760, 1760, t + d, 0.5, 'sine', 0.3);
+          this.tone(2637, 2637, t + d, 0.4, 'sine', 0.12);
+        });
+        break;
+      case 'page': // folha virando
+        this.noiseBurst(t, 0.22, 'bandpass', 1500, 4200, 0.28, 0.9);
+        break;
+      case 'pencil': // lápis riscando
+        for (let i = 0; i < 5; i++) this.noiseBurst(t + i * 0.07, 0.06, 'bandpass', 3800, 3000, 0.2, 2);
+        break;
+      case 'crunch': // nham crocante
+        [0, 0.09, 0.2].forEach((d) => this.noiseBurst(t + d, 0.06, 'highpass', 1800, 1200, 0.45, 0.8));
+        break;
+      case 'coin': // moedinha
+        this.tone(1318.5, 1318.5, t, 0.08, 'square', 0.16);
+        this.tone(1760, 1760, t + 0.08, 0.35, 'square', 0.16);
+        break;
+      case 'boop': // bip engraçado
+        this.tone(300, 620, t, 0.1, 'sine', 0.5);
+        this.tone(620, 400, t + 0.1, 0.12, 'sine', 0.4);
+        break;
+      case 'tada': // tchan!
+        [523.25, 659.25, 783.99].forEach((f) => this.tone(f, f, t, 0.18, 'triangle', 0.3));
+        [1046.5, 1318.5, 1568].forEach((f) => this.tone(f, f, t + 0.2, 0.7, 'triangle', 0.3));
+        break;
+      case 'applause': // palminhas
+        for (let i = 0; i < 18; i++) this.noiseBurst(t + Math.random() * 1.3, 0.05, 'bandpass', 2200 + Math.random() * 1800, 1800, 0.3, 0.9);
+        break;
+      case 'trombone': // uó-uó-uóóóó (errou, mas com humor)
+        [[262, 0], [247, 0.22], [233, 0.44]].forEach(([f, d]) => this.tone(f, f, t + d, 0.2, 'sawtooth', 0.14));
+        this.tone(220, 185, t + 0.66, 0.7, 'sawtooth', 0.15);
+        break;
+      case 'kiss': // beijinho
+        this.tone(700, 1500, t, 0.06, 'sine', 0.4);
+        this.noiseBurst(t + 0.05, 0.05, 'highpass', 2500, 4000, 0.25, 0.8);
+        break;
+      case 'whistle': // assobio
+        this.tone(1500, 2300, t, 0.18, 'sine', 0.3);
+        this.tone(2300, 1700, t + 0.18, 0.3, 'sine', 0.28);
         break;
     }
   }

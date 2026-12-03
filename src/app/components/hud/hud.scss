@@ -100,3 +100,7 @@
 
 .aac { position: fixed; z-index: 20; right: calc(26px + env(safe-area-inset-right)); bottom: calc(22px + clamp(76px, 16vmin, 108px) + 18px + env(safe-area-inset-bottom)); width: clamp(58px, 11vmin, 76px); aspect-ratio: 1; border: none; border-radius: 50%; background: #60a5fa; box-shadow: 0 6px 0 #2563eb; font-size: clamp(28px, 6vmin, 40px); cursor: pointer; font-family: inherit; &:active { transform: translateY(4px); box-shadow: 0 2px 0 #2563eb; } }
 .together { position: fixed; z-index: 20; top: calc(70px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: #bbf7d0; color: #14532d; font-weight: 900; box-shadow: 0 4px 0 #4ade80; }
+
+.learn { display: inline-flex; align-items: center; gap: 10px; margin: 4px 0; padding: 4px 12px; border: 2px solid #c7d2fe; border-radius: 14px; background: #eef2ff; font-family: inherit; cursor: pointer; }
+.learn .num { font-size: 1.3rem; font-weight: 800; color: #3730a3; } .learn .num small { font-size: 0.75rem; font-weight: 600; color: #6366f1; }
+.learn .word { font-size: 1.15rem; letter-spacing: 0.08em; color: #1e293b; font-weight: 700; } .learn .word b { color: #dc2626; font-size: 1.5rem; }

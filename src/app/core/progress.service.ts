@@ -16,6 +16,31 @@ export interface Settings {
   topColor: number; // cor favorita da camisa (0 = padrão)
 }
 
+/** Condições informadas pelos pais (opcional, dado sensível: só serve para adaptar o jogo e o relatório) */
+export type Condition = 'tea' | 'tdah' | 'down' | 'linguagem' | 'dI' | 'visual' | 'auditiva' | 'dislexia' | 'outra';
+/** Nível de suporte do autismo (DSM-5): 0 = não informado; 1, 2 ou 3 */
+export type AutismLevel = 0 | 1 | 2 | 3;
+
+/** Estado de uma habilidade educativa (letras, números, memória...) */
+export interface SkillState {
+  lvl: number; // nível atual (1 a 5)
+  tot: number; // respostas no total
+  ok: number; // acertos de primeira
+  streak: number; // acertos de primeira seguidos neste nível
+  miss: number; // erros seguidos de primeira neste nível
+  last: number; // última vez que treinou
+}
+
+/** Uma resposta num desafio: serve para o relatório (últimas 600 por criança) */
+export interface AnswerEvent {
+  t: number;
+  s: string; // habilidade
+  l: number; // nível em que foi feita
+  ok: 0 | 1; // acertou de primeira?
+  k: number; // tentativas até acertar
+  ms: number; // tempo até acertar
+}
+
 export interface LevelResult {
   stars: number;
   plays: number;
@@ -42,7 +67,24 @@ export interface Profile {
   family: Family; // nomes da titia, da vovó e do primo/prima
   ageBand: AgeBand; // faixa de idade: ajusta ajuda, ritmo da voz e desafios
   week: Week; // o que tem em cada dia da semana (0 = domingo)
+  ageAt: number; // idade (em anos) quando os pais informaram; 0 = não informada
+  ageSetAt: number; // momento em que a idade foi informada (a idade "anda" sozinha com o tempo)
+  conditions: Condition[];
+  autismLevel: AutismLevel;
+  healthConsentAt: number; // quando os pais aceitaram guardar a condição (0 = não aceitou)
+  ageFilter: boolean; // mostrar só as fases certas para a idade
+  skills: Record<string, SkillState>;
+  events: AnswerEvent[];
 }
+
+const YEAR_MS = 365.25 * 86400000;
+const BAND_AGE: Record<AgeBand, number> = { peq: 4, med: 7.5, gra: 11 };
+/** Idade em anos (com casa decimal). Sem idade informada, usa o meio da faixa. */
+export function ageOf(p: Pick<Profile, 'ageAt' | 'ageSetAt' | 'ageBand'>): number {
+  if (!p.ageAt) return BAND_AGE[p.ageBand] ?? 7.5;
+  return p.ageAt + Math.max(0, Date.now() - p.ageSetAt) / YEAR_MS;
+}
+export const bandForAge = (age: number): AgeBand => (age < 6 ? 'peq' : age < 10 ? 'med' : 'gra');
 
 /** Uma criança que joga neste aparelho (cada uma tem o seu progresso) */
 export interface ChildRec {
@@ -97,11 +139,12 @@ const DEFAULT_SETTINGS: Settings = { music: true, sfx: true, voice: true, qualit
 const DEFAULT_PROFILE: Profile = {
   avatar: 'menino', pets: ['cachorro'], levels: {}, stickers: [], quizRight: 0, quizWrong: 0,
   prompt: 3, moods: [], streak: 0, lastDay: '', totalSecs: 0, storiesHeard: [], family: { ...DEFAULT_FAMILY }, ageBand: 'med', week: {},
+  ageAt: 0, ageSetAt: 0, conditions: [], autismLevel: 0, healthConsentAt: 0, ageFilter: true, skills: {}, events: [],
 };
 const DEFAULT_PLAN: PlanRec = { tier: 'free', since: Date.now(), waitlist: false };
 
 const freshProfile = (over: Partial<Profile> = {}): Profile => ({
-  ...DEFAULT_PROFILE, levels: {}, stickers: [], moods: [], storiesHeard: [], pets: ['cachorro'], family: { ...DEFAULT_FAMILY }, ...over,
+  ...DEFAULT_PROFILE, levels: {}, stickers: [], moods: [], storiesHeard: [], pets: ['cachorro'], family: { ...DEFAULT_FAMILY }, conditions: [], skills: {}, events: [], ...over,
 });
 const mergeProfile = (p?: Partial<Profile>): Profile => ({ ...freshProfile(), ...(p ?? {}), family: { ...DEFAULT_FAMILY, ...(p?.family ?? {}) } });
 
@@ -228,9 +271,10 @@ export class ProgressService {
 
   // ------------------------------------------------------------------ crianças
   /** Cria uma criança nova e já passa a jogar com ela */
-  addChild(name: string, avatar: 'menino' | 'menina', pets: string[] = ['cachorro'], band: AgeBand = 'med'): string {
+  addChild(name: string, avatar: 'menino' | 'menina', pets: string[] = ['cachorro'], band: AgeBand = 'med', age = 0): string {
     this.persist();
-    const rec: ChildRec = { id: newId(), name: name.trim() || 'Criança', profile: freshProfile({ avatar, pets, ageBand: band, prompt: band === 'gra' ? 1 : 3 }) };
+    if (age > 0) band = bandForAge(age);
+    const rec: ChildRec = { id: newId(), name: name.trim() || 'Criança', profile: freshProfile({ avatar, pets, ageBand: band, prompt: band === 'gra' ? 1 : 3, ageAt: age > 0 ? age : 0, ageSetAt: age > 0 ? Date.now() : 0 }) };
     this.children.update((l) => [...l, rec]);
     this.activeId.set(rec.id);
     this.profile.set(rec.profile);
@@ -278,7 +322,12 @@ export class ProgressService {
     this.persist();
     const c = this.children().find((x) => x.id === id);
     if (!c) return;
-    const fresh = freshProfile({ avatar: c.profile.avatar, pets: [...c.profile.pets], family: c.profile.family, ageBand: c.profile.ageBand, prompt: c.profile.ageBand === 'gra' ? 1 : 3 });
+    const q = c.profile;
+    const fresh = freshProfile({
+      avatar: q.avatar, pets: [...q.pets], family: q.family, ageBand: q.ageBand, prompt: q.ageBand === 'gra' ? 1 : 3,
+      ageAt: q.ageAt, ageSetAt: q.ageSetAt, conditions: [...q.conditions], autismLevel: q.autismLevel, healthConsentAt: q.healthConsentAt,
+      ageFilter: q.ageFilter, skills: q.skills, events: q.events, // o histórico de aprendizagem (relatório) continua
+    });
     this.children.update((l) => l.map((x) => (x.id === id ? { ...x, profile: fresh } : x)));
     if (this.activeId() === id) this.profile.set(fresh);
     this.persist();
@@ -343,8 +392,64 @@ export class ProgressService {
     this.persist();
   }
 
+  /** A nuvem (admin) pode liberar o plano Pro para esta família */
+  setTier(tier: 'free' | 'premium'): void {
+    if (this.plan().tier === tier) return;
+    this.plan.update((x) => ({ ...x, tier, since: Date.now() }));
+    this.persist();
+  }
+
   setWaitlist(v: boolean): void {
     this.plan.update((x) => ({ ...x, waitlist: v }));
+    this.persist();
+  }
+
+  /** Pais informam idade, condições e nível de suporte (opcional). `age` em anos. */
+  setChildInfo(id: string, info: { age?: number; conditions?: Condition[]; autismLevel?: AutismLevel; ageFilter?: boolean }): void {
+    this.persist();
+    const apply = (p: Profile): Profile => {
+      const n: Profile = { ...p };
+      if (info.age !== undefined && info.age > 0) {
+        n.ageAt = info.age;
+        n.ageSetAt = Date.now();
+        n.ageBand = bandForAge(info.age);
+      }
+      if (info.conditions) {
+        n.conditions = [...info.conditions];
+        n.healthConsentAt = info.conditions.length || info.autismLevel ? Date.now() : 0;
+        if (!info.conditions.includes('tea')) n.autismLevel = 0;
+      }
+      if (info.autismLevel !== undefined && (n.conditions.includes('tea') || info.autismLevel === 0)) n.autismLevel = info.autismLevel;
+      if (info.ageFilter !== undefined) n.ageFilter = info.ageFilter;
+      return n;
+    };
+    this.children.update((l) => l.map((c) => (c.id === id ? { ...c, profile: apply(c.profile) } : c)));
+    if (this.activeId() === id) this.profile.update(apply);
+    this.persist();
+  }
+
+  /** Guarda uma resposta de desafio e atualiza a habilidade (escada: sobe com 3 acertos, desce com 2 erros) */
+  logAnswer(skill: string, level: number, firstTry: boolean, tries: number, ms: number, maxLevel = 5, minLevel = 1): void {
+    this.profile.update((p) => {
+      const old = p.skills[skill] ?? { lvl: level, tot: 0, ok: 0, streak: 0, miss: 0, last: 0 };
+      const st: SkillState = { ...old, tot: old.tot + 1, ok: old.ok + (firstTry ? 1 : 0), last: Date.now() };
+      if (firstTry) {
+        st.streak = old.streak + 1;
+        st.miss = 0;
+      } else {
+        st.miss = old.miss + 1;
+        st.streak = 0;
+      }
+      if (st.streak >= 3 && st.lvl < maxLevel) {
+        st.lvl += 1;
+        st.streak = 0;
+      } else if (st.miss >= 2 && st.lvl > minLevel) {
+        st.lvl -= 1;
+        st.miss = 0;
+      }
+      const ev: AnswerEvent = { t: Date.now(), s: skill, l: level, ok: firstTry ? 1 : 0, k: tries, ms: Math.min(ms, 120000) };
+      return { ...p, skills: { ...p.skills, [skill]: st }, events: [...p.events.slice(-599), ev] };
+    });
     this.persist();
   }
 

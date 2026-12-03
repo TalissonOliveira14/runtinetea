@@ -8,18 +8,25 @@
       <div class="session">
         <span>🔓 Perfil dos pais ativo{{ progress.parent() ? ': ' + progress.parent()!.name : '' }}</span>
         <button class="out" (click)="logout()">🚪 Sair do perfil dos pais</button>
+        @if (cloud.user()) { <button class="out" (click)="leave()">☁️ Sair da conta Google</button> }
       </div>
     }
 
     @switch (view()) {
       <!-- ------------------------------------------------ CADASTRO -->
       @case ('register') {
+        @if (cloud.enabled && !cloud.user()) {
+          <p class="lead">O cadastro dos pais é feito com a <b>conta Google</b> do responsável. Assim o progresso fica guardado com segurança e você usa em outros aparelhos.</p>
+          <app-human />
+          <button class="go" [disabled]="!human.ok()" (click)="cloud.loginGoogle()">🔐 Entrar com Google</button>
+          @if (cloud.message()) { <p class="err">{{ cloud.message() }}</p> }
+        } @else {
         <p class="lead">Faça o seu cadastro para proteger o painel com um PIN e cuidar do progresso das crianças. Os dados ficam só neste aparelho.</p>
         <label>Seu nome
           <input type="text" autocomplete="name" [value]="rName()" (input)="type(rName, $event, 40)" />
         </label>
         <label>Seu e-mail
-          <input type="email" autocomplete="email" inputmode="email" [value]="rEmail()" (input)="type(rEmail, $event, 80)" />
+          <input type="email" [readOnly]="!!cloud.user()" autocomplete="email" inputmode="email" [value]="rEmail()" (input)="type(rEmail, $event, 80)" />
         </label>
         <div class="two">
           <label>PIN (4 números)
@@ -44,7 +51,9 @@
           </div>
         }
         @if (msg()) { <p class="err">{{ msg() }}</p> }
+        <app-human />
         <button class="go" (click)="register()">✅ Criar cadastro</button>
+        }
       }
 
       <!-- ------------------------------------------------ PIN -->
@@ -90,10 +99,13 @@
           <button [class.on]="tab() === 'kids'" (click)="tab.set('kids'); ok.set(''); msg.set('')">👧 Crianças</button>
           <button [class.on]="tab() === 'week'" (click)="tab.set('week'); ok.set(''); msg.set('')">📅 Semana</button>
           <button [class.on]="tab() === 'report'" (click)="tab.set('report'); ok.set(''); msg.set('')">📊 Relatório</button>
+          <button [class.on]="tab() === 'dev'" (click)="tab.set('dev'); ok.set(''); msg.set('')">📈 Desenvolvimento</button>
+          <button [class.on]="tab() === 'suggest'" (click)="tab.set('suggest'); ok.set(''); msg.set('')">💡 Sugestões</button>
           <button [class.on]="tab() === 'science'" (click)="tab.set('science'); ok.set(''); msg.set('')">🔬 Ciência</button>
           <button [class.on]="tab() === 'cloud'" (click)="tab.set('cloud'); ok.set(''); msg.set('')">☁️ Nuvem e sala</button>
           <button [class.on]="tab() === 'account'" (click)="tab.set('account'); ok.set(''); msg.set('')">👤 Cadastro</button>
           <button [class.on]="tab() === 'plan'" (click)="tab.set('plan'); ok.set(''); msg.set('')">⭐ Plano</button>
+          @if (cloud.isAdmin()) { <button (click)="adminOpen.set(true)">🛠️ Desenvolvedor</button> }
           <button [class.on]="tab() === 'privacy'" (click)="tab.set('privacy'); ok.set(''); msg.set('')">🛡️ Privacidade</button>
         </nav>
         @if (ok()) { <p class="okmsg">{{ ok() }}</p> }
@@ -112,11 +124,37 @@
                       <b>{{ c.name }}</b>
                     }
                     <small>⭐ {{ stars(c) }} estrelas @if (c.id === progress.activeId()) { · jogando agora }</small>
-                    <div class="bandrow">
-                      @for (b of bands; track b.id) {
-                        <button [class.on]="c.profile.ageBand === b.id" (click)="setBand(c, b.id)" [attr.aria-label]="b.label">{{ b.icon }} {{ b.label }}</button>
+                    <div class="agerow"><span>🎂 Idade:</span>
+                      @for (a of ageList; track a) {
+                        <button [class.on]="!!c.profile.ageAt && ageYears(c) === a" (click)="setAge(c, a)" [attr.aria-label]="a + ' anos'">{{ a === 12 ? '12+' : a }}</button>
                       }
                     </div>
+                    @if (!c.profile.ageAt) {
+                      <div class="bandrow">
+                        @for (b of bands; track b.id) {
+                          <button [class.on]="c.profile.ageBand === b.id" (click)="setBand(c, b.id)" [attr.aria-label]="b.label">{{ b.icon }} {{ b.label }}</button>
+                        }
+                      </div>
+                      <p class="hintsm">Informe a idade para as fases e os desafios ficarem certinhos.</p>
+                    }
+                    <details class="support">
+                      <summary>🧩 Condição e apoio (opcional)</summary>
+                      <p class="hintsm">Dado sensível, opcional. Ao marcar, você autoriza guardar esta informação só para ajustar o jogo e o relatório. Só você vê (na nuvem, o painel do desenvolvedor mostra apenas números somados).</p>
+                      <div class="chips">
+                        @for (k of condList; track k.id) { <button [class.on]="hasCond(c, k.id)" (click)="toggleCond(c, k.id)">{{ k.label }}</button> }
+                      </div>
+                      @if (hasCond(c, 'tea')) {
+                        <p class="hintsm">Nível de suporte do autismo (DSM-5). Se não souber, deixe sem marcar.</p>
+                        <div class="chips">
+                          @for (l of levelList; track l.id) { <button [class.on]="c.profile.autismLevel === l.id" (click)="setAutism(c, l.id)">{{ l.label }}</button> }
+                        </div>
+                      }
+                      <label class="chk">
+                        <input type="checkbox" [checked]="c.profile.ageFilter" (change)="setFilter(c, $any($event.target).checked)" />
+                        <span>Mostrar só as fases certas para a idade</span>
+                      </label>
+                      <p class="hintsm">{{ adaptText(c) }}</p>
+                    </details>
                   </div>
                   <div class="acts">
                     <button (click)="playAs(c)">▶ Jogar</button>
@@ -140,12 +178,10 @@
                   <button [class.on]="newAvatar() === 'menina'" (click)="newAvatar.set('menina')">👧</button>
                 </div>
               </div>
-              <div class="bandrow">
-                @for (b of bands; track b.id) {
-                  <button [class.on]="newBand() === b.id" (click)="newBand.set(b.id)">{{ b.icon }} {{ b.label }}</button>
-                }
+              <div class="agerow"><span>🎂 Idade:</span>
+                @for (a of ageList; track a) { <button [class.on]="newAge() === a" (click)="newAge.set(a)">{{ a === 12 ? '12+' : a }}</button> }
               </div>
-              <p class="hintsm">A faixa de idade ajusta a ajuda, a velocidade da voz e os desafios. Dá para mudar depois.</p>
+              <p class="hintsm">A idade escolhe as fases e o nível dos desafios (letras, números, memória). Depois, o jogo se adapta ao que a criança acerta. Dá para mudar quando quiser.</p>
               <button class="go" (click)="addChild()">Adicionar</button>
             </div>
             @if (progress.children().length > 1) {
@@ -175,8 +211,55 @@
             <button class="go" (click)="copyReport()">{{ copied() ? '✔ Copiado' : '📋 Copiar relatório' }}</button>
           }
 
+          @case ('dev') {
+            @if (progress.children().length > 1) {
+              <div class="chips">
+                @for (c of progress.children(); track c.id) { <button [class.on]="devChild()?.id === c.id" (click)="devId.set(c.id)">{{ c.name }}</button> }
+              </div>
+            }
+            @if (dev(); as r) {
+              <p class="lead">Desenvolvimento de <b>{{ r.name }}</b> · {{ r.ageKnown ? (r.age | number: '1.0-1') + ' anos' : 'idade não informada' }} · {{ r.totalAnswers }} respostas nos desafios.</p>
+              @if (r.conditions.length) { <p class="hintsm">Informado: {{ r.conditions.join(', ') }}{{ r.autism ? ' · ' + r.autism : '' }}</p> }
+              @for (d of r.domains; track d.id) {
+                <div class="dom">
+                  <h4>{{ d.icon }} {{ d.name }} <span class="tag2" [style.background]="statusColor(d.status)">{{ statusText[d.status] }}</span></h4>
+                  <small>Acertos de primeira: {{ pct(d.acc) }} · {{ d.n }} respostas</small>
+                  @for (s of d.skills; track s.skill.id) {
+                    <div class="sk">
+                      <div class="skn">{{ s.skill.icon }} {{ s.skill.name }}<small> · {{ s.lvl ? s.skill.levels[s.lvl - 1] : 'ainda não treinou' }}</small></div>
+                      <div class="skb">
+                        <div class="bar"><i [style.width.%]="(s.lvl / 5) * 100" [style.background]="statusColor(s.status)"></i><u [style.left.%]="(s.expected / 5) * 100" title="Esperado para a idade"></u></div>
+                        <span>nível {{ s.lvl || '–' }}/5 · {{ pct(s.acc) }}{{ s.n ? ' ±' + ((s.hi - s.lo) * 50 | number: '1.0-0') : '' }}
+                          @if (s.trend === 'up') { · ↑ } @if (s.trend === 'down') { · ↓ } @if (s.lowConfidence && s.n) { · poucos dados }</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+              <div class="dom">
+                <h4>🏠 Rotinas e autonomia</h4>
+                <small>Fases feitas {{ r.routine.done }}/{{ r.routine.available }} · estrelas {{ r.routine.stars }}/{{ r.routine.maxStars }} · ajuda: {{ r.routine.helpLevel }} · {{ r.routine.minutes }} min jogados · {{ r.routine.activeDays14 }} dias ativos em 14</small>
+              </div>
+              <h4 class="sub2">Sugestões para a família</h4>
+              <ul class="cav">@for (x of r.recs; track x) { <li>{{ x }}</li> }</ul>
+              <ul class="cav small">@for (x of r.notes; track x) { <li>{{ x }}</li> }</ul>
+              <div class="btnrow">
+                <button class="go" (click)="downloadPdf()">📄 Baixar PDF</button>
+                <button class="go" (click)="sharePdf()">📲 Enviar (WhatsApp, e-mail…)</button>
+                @if (cloud.user()) { <button class="go alt" (click)="emailPdf()">📧 Enviar para o meu e-mail</button> }
+                <button class="go alt" (click)="printDev()">🖨️ Imprimir</button>
+                <button class="go alt" (click)="copyDev()">📋 Copiar texto</button>
+                <button class="go alt" (click)="csvDev()">⬇️ Respostas (CSV)</button>
+              </div>
+            }
+          }
+
+          @case ('suggest') {
+            <app-suggest />
+          }
+
           @case ('science') {
-            <p class="lead">O jogo usa práticas com evidência científica para crianças autistas. Veja o que é cada uma e onde aparece no jogo.</p>
+            <p class="lead">O jogo usa práticas com evidência científica (educação infantil e autismo). Veja o que é cada uma e onde aparece no jogo.</p>
             <div class="ev">
               @for (e of evidence; track e.practice) {
                 <div class="evi">
@@ -224,7 +307,7 @@
               </div>
               <div class="two">
                 <button class="warn wide" (click)="cloud.sync()">🔄 Sincronizar agora</button>
-                <button class="warn wide" (click)="cloud.logout()">Sair da conta Google</button>
+                <button class="warn wide" (click)="leave()">Sair da conta Google</button>
               </div>
               <button class="danger wide" (click)="deleteCloud()">{{ confirm() === 'delCloud' ? 'Toque de novo para apagar da nuvem' : '🗑️ Apagar os meus dados da nuvem' }}</button>
 
@@ -290,6 +373,29 @@
                 </div>
               }
             </div>
+            @if (planSvc.isPremium()) {
+              <div class="box"><b>✅ Seu plano é Premium.</b><p>Todas as fases, até {{ cfg.premiumMaxChildren }} crianças e salas online com até {{ cfg.maxDevices }} aparelhos. Obrigado! 💛</p></div>
+            } @else {
+              <div class="box">
+                <b>⭐ Premium: {{ cfg.premiumPrice }}</b>
+                @if (!cloud.user()) {
+                  <p class="hintsm">Entre com o Google (aba “Nuvem e sala”) para pedir o Premium.</p>
+                } @else if (!proStatus()) {
+                  <p class="hintsm">Toque em “Quero o Premium” para ver como pagar por Pix.</p>
+                  <app-human />
+                  <button class="go" [disabled]="proBusy()" (click)="askPro()">Quero o Premium</button>
+                } @else {
+                  <ol class="cav">
+                    <li>Faça o Pix de <b>{{ cfg.premiumPrice }}</b> para: <code>{{ cfg.pixKey || 'chave Pix ainda não configurada' }}</code>{{ cfg.pixName ? ' (' + cfg.pixName + ')' : '' }}
+                      @if (cfg.pixKey) { <button class="mini" (click)="copyPix()">Copiar chave</button> }</li>
+                    <li>Envie o comprovante pelo WhatsApp: <button class="go" (click)="sendProof()">📲 Enviar comprovante no WhatsApp</button></li>
+                    <li>Quando o desenvolvedor conferir, o Premium é liberado. Toque em: <button class="mini" (click)="refreshPlan()">🔄 Atualizar meu plano</button></li>
+                  </ol>
+                  <p class="hintsm">Situação: {{ proStatus() === 'comprovante' ? 'comprovante enviado, aguardando conferência' : 'aguardando o comprovante' }}.</p>
+                  <button class="warn" (click)="cancelPro()">Cancelar o pedido</button>
+                }
+              </div>
+            }
             <label class="chk">
               <input type="checkbox" [checked]="progress.plan().waitlist" (change)="progress.setWaitlist($any($event.target).checked)" />
               <span>Quero ser avisado(a) quando existir um plano pago (sem compromisso).</span>
@@ -308,5 +414,7 @@
         }
       }
     }
+    <div class="credit">Desenvolvido por <b>{{ cfg.developer }}</b></div>
+    @if (adminOpen()) { <app-admin (closed)="adminOpen.set(false)" /> }
   </div>
 </div>

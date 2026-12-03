@@ -42,7 +42,7 @@
         <div class="levels">
           @for (l of levelsOf(w.id); track l.i) {
             <button class="lvl" [class.locked]="!unlocked(l.i)" (click)="play(l.i)">
-              <span class="ic">{{ unlocked(l.i) ? l.r.icon : '🔒' }}</span>
+              <span class="ic">{{ unlocked(l.i) ? l.r.icon : premiumLocked(l.i) ? '⭐' : '🔒' }}</span>
               <b>{{ routine.t(l.r.name) }}</b>
               <span class="st">
                 @for (s of [1, 2, 3]; track s) {

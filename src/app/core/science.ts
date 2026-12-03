@@ -33,6 +33,20 @@ export interface Source {
   url: string;
 }
 
+export const EVIDENCE_LEARNING: Evidence[] = [
+  { practice: 'Letras, sons e rimas antes de ler', what: 'Conhecer o nome das letras e perceber os sons e as sílabas das palavras (consciência fonológica) estão entre os melhores preditores da leitura, segundo o Painel Nacional de Alfabetização Precoce (EUA, 2008).', inGame: 'Desafios de “Reconhecer letras”, “Sons das palavras” e “Ler palavras e frases”, em 5 níveis, usando as palavras da rotina que a criança acabou de fazer.' },
+  { practice: 'Sentido de número e contagem', what: 'Contar, comparar quantidades e juntar e tirar com objetos no pré-escolar prediz o desempenho em matemática anos depois (Duncan et al., 2007).', inGame: 'Desafios de “Contar”, “Conhecer os números” e “Juntar e tirar”, sempre com figuras primeiro e números depois.' },
+  { practice: 'Funções executivas: memória, atenção, flexibilidade', what: 'Memória de trabalho, controle da atenção e planejamento se desenvolvem muito na infância (Diamond, 2013). Treinar uma tarefa melhora essa tarefa; a transferência para outras áreas é pequena, por isso o jogo mede e treina habilidades específicas e não promete “aumentar o QI”.', inGame: 'Desafios de memória (a figura some), padrões, classificação, achar o diferente e ordem da rotina (primeiro, depois, por último).' },
+  { practice: 'Aprendizagem sem erro e ajuda que diminui aos poucos', what: 'Começar fácil, dar dica e só então subir o nível aumenta a confiança e reduz a frustração, prática muito usada na educação especial.', inGame: 'O nível começa um pouco abaixo do esperado para a idade, sobe com 3 acertos de primeira e desce com 2 erros seguidos. Depois de 2 erros aparece a dica.' },
+  { practice: 'Fases e desafios de acordo com a idade', what: 'A BNCC organiza a Educação Infantil em campos de experiência, e a alfabetização acontece nos primeiros anos do Fundamental.', inGame: 'A idade informada escolhe as fases do mapa e o nível de cada habilidade. As idades de cada nível são referências, não notas.' },
+];
+
+export const SOURCES_LEARNING: Source[] = [
+  { title: 'National Early Literacy Panel (2008). Developing Early Literacy / Early Beginnings', note: 'Síntese de pesquisas: letras, consciência fonológica e leitura.', url: 'https://www.nichd.nih.gov/publications/pubs/Documents/NELPEarlyBeginnings09.pdf' },
+  { title: 'BNCC: campos de experiência da Educação Infantil (Nova Escola)', note: 'Como a Educação Infantil é organizada no Brasil.', url: 'https://novaescola.org.br/bncc/conteudo/58/o-que-sao-os-campos-de-experiencia-da-educacao-infantil' },
+  { title: 'Mapping Executive Function Tasks for Children: A Scoping Review (2025)', note: 'Tarefas usadas para medir funções executivas em crianças.', url: 'https://arxiv.org/html/2504.13867v1' },
+];
+
 export const SOURCES: Source[] = [
   { title: 'NCAEP (2020). Evidence-Based Practices for Children, Youth, and Young Adults with Autism', note: 'Revisão de 972 estudos e lista das 28 práticas baseadas em evidências.', url: 'https://ncaep.fpg.unc.edu/' },
   { title: 'Steinbrenner et al. (2021). Evidence-Based Practices... Third Generation Review. J Autism Dev Disord, 51(11)', note: 'Artigo científico da mesma revisão.', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8510990/' },
@@ -42,6 +56,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const CAVEATS: string[] = [
+  'O relatório de desenvolvimento mostra o desempenho dentro do jogo. Não é diagnóstico nem avaliação clínica ou escolar.',
   'O jogo complementa o trabalho de terapeutas, professores e da família. Ele não substitui acompanhamento profissional.',
   'Os estudos sobre jogos mostram bons sinais, mas ainda não há acordo sobre qual é o melhor desenho de jogo, e levar o aprendizado do jogo para a vida real exige prática com as pessoas ao redor.',
   'Cada criança é diferente: use as faixas de idade e os ajustes como ponto de partida e observe o que funciona para a sua.',

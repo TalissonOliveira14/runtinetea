@@ -21,6 +21,12 @@
     } @else {
       <strong>🧭 Escolha o que fazer!</strong>
     }
+    @if (learn(); as l) {
+      <button class="learn" data-nohear (click)="hearLearn()" [attr.aria-label]="'Passo ' + l.n + ' de ' + l.total + ': ' + l.word">
+        <span class="num">{{ l.n }}<small>/{{ l.total }}</small></span>
+        <span class="word"><b>{{ l.first }}</b>{{ l.rest }}</span>
+      </button>
+    }
     @if (routine.busy()) {
       <div class="bar"><i [style.width.%]="routine.progressBar() * 100"></i></div>
     }

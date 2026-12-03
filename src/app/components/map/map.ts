@@ -7,7 +7,9 @@ import { AgendaComponent } from '../agenda/agenda';
 import { InclusionComponent } from '../inclusion/inclusion';
 import { ACTIVITIES, dayIndex, planIcons, planSentence, weekState } from '../../core/week';
 import { Component, inject, signal } from '@angular/core';
-import { ROOMS, WORLDS, isUnlocked } from '../../scenes/catalog';
+import { ROOMS, WORLDS, fitsAge, isFreeRoom, isUnlocked } from '../../scenes/catalog';
+import { PlanService } from '../../core/plan.service';
+import { ageOf } from '../../core/progress.service';
 import { RoutineService } from '../../core/routine.service';
 import { ProgressService, MoodId } from '../../core/progress.service';
 import { GameEngineService } from '../../core/game-engine';
@@ -26,8 +28,17 @@ export class MapComponent {
   progress = inject(ProgressService);
   private engine = inject(GameEngineService);
   private voice = inject(VoiceService);
+  private plan = inject(PlanService);
 
-  worlds = WORLDS;
+  /** só os mundos que têm alguma fase para a idade da criança */
+  get worlds() {
+    return WORLDS.filter((w) => this.levelsOf(w.id).length > 0);
+  }
+  /** idade usada para escolher as fases (indefinido = mostrar todas) */
+  private age(): number | undefined {
+    const p = this.progress.profile();
+    return p.ageFilter ? ageOf(p) : undefined;
+  }
   rooms = ROOMS;
   moodOpen = signal(!this.routine.moodAsked());
   albumOpen = signal(false);
@@ -156,11 +167,12 @@ export class MapComponent {
   }
 
   levelsOf(world: number): { r: (typeof ROOMS)[number]; i: number }[] {
-    return ROOMS.map((r, i) => ({ r, i })).filter((x) => x.r.world === world);
+    const age = this.age();
+    return ROOMS.map((r, i) => ({ r, i })).filter((x) => x.r.world === world && (age === undefined || fitsAge(x.r.id, age)));
   }
 
   unlocked(i: number): boolean {
-    return isUnlocked(i, (id) => this.progress.stars(id));
+    return isUnlocked(i, (id) => this.progress.stars(id), this.age(), this.plan.allRooms());
   }
 
   stars(i: number): number {
@@ -171,7 +183,16 @@ export class MapComponent {
     return this.progress.profile().stickers.includes(id);
   }
 
+  /** fase do plano Premium que este plano ainda não tem */
+  premiumLocked(i: number): boolean {
+    return !this.plan.allRooms() && !isFreeRoom(ROOMS[i].id);
+  }
+
   play(i: number): void {
+    if (this.premiumLocked(i)) {
+      this.voice.speak('Esta fase é do plano Premium. Peça para um adulto abrir o painel dos pais.');
+      return;
+    }
     if (!this.unlocked(i)) {
       this.voice.speak('Termine a fase anterior para abrir esta.');
       return;

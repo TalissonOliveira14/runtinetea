@@ -9,4 +9,9 @@
 export const CLOUD = {
   url: '',
   anonKey: '',
+  /**
+   * Chave PÚBLICA do captcha "não sou robô" (Cloudflare Turnstile, grátis: dash.cloudflare.com > Turnstile).
+   * Vazia = o jogo usa uma verificação simples feita no próprio aparelho (barra só os robôs mais bobos).
+   */
+  turnstileSiteKey: '',
 };

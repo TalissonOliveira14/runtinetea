@@ -1,6 +1,16 @@
 @if (room.connected()) {
   <div class="bar" aria-label="Sala online">
-    <div class="head">🌐 Sala {{ room.code() }}</div>
+    <div class="head">🌐 Sala {{ room.code() }} · {{ room.members().length + 1 }}/{{ max }}</div>
+    @if (room.team().size >= 2) {
+      <div class="team" data-nohear>👫 Time: {{ room.team().st }}/{{ room.team().tot }} passos<div class="tb"><i [style.width.%]="room.team().pct"></i></div></div>
+    }
+    @if (room.invite(); as iv) {
+      <div class="invite" data-nohear>
+        <span>{{ iv.icon }} <b>{{ iv.from }}</b> chamou: {{ iv.name }}</span>
+        <button (click)="joinInvite()">▶ Jogar junto</button>
+        <button class="no" (click)="room.dismissInvite()" aria-label="Agora não">✖</button>
+      </div>
+    }
     @for (m of room.members(); track m.key) {
       <div class="chip" [class.done]="m.done">
         <span class="av">{{ m.avatar === 'menina' ? '👧' : '👦' }}</span>
@@ -22,6 +32,7 @@
         <span><b>{{ b.who }}</b> {{ b.text }}</span>
       </div>
     }
+    <button class="talk call" data-nohear aria-label="Chamar todos para esta rotina" (click)="room.inviteAll()">📣 Chamar todos</button>
     <button class="talk" data-nohear aria-label="Falar com os amigos" (click)="open.set(!open())">{{ open() ? '✖' : '💬 Falar' }}</button>
     @if (open()) {
       <div class="tray">

@@ -39,13 +39,13 @@ export class VoiceService {
 
   /** interrupt = true: corta a fala atual. false: entra na fila. */
   speak(text: string, interrupt = true): void {
-    text = famText(text);
+    text = famText(text).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s+/g, " ").trim();
     if (!this.enabled() || !this.supported() || !text.trim()) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'pt-BR';
     if (this.voice) u.voice = this.voice;
     const band = this.progress.profile().ageBand;
-    u.rate = (band === 'peq' ? 0.8 : band === 'gra' ? 1.0 : 0.9) * adaptFor(this.progress.profile()).voiceRate; // mais devagar para os pequenos e para quem precisa
+    u.rate = Math.max(0.88, (band === 'peq' ? 0.92 : band === 'gra' ? 1.05 : 0.98) * adaptFor(this.progress.profile()).voiceRate); // mais devagar para os pequenos e para quem precisa
     u.pitch = 1.15;
     u.volume = 1;
     u.onstart = () => this.ngZone.run(() => {
@@ -64,7 +64,7 @@ export class VoiceService {
 
     if (interrupt && (speechSynthesis.speaking || speechSynthesis.pending)) {
       speechSynthesis.cancel();
-      window.setTimeout(() => speechSynthesis.speak(u), 90);
+      window.setTimeout(() => speechSynthesis.speak(u), 15);
     } else {
       speechSynthesis.speak(u);
     }

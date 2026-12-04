@@ -185,18 +185,18 @@ const genLetras: Gen = (lvl, c) => {
   if (lvl === 2) {
     const t = pick(VOWELS, r);
     const others = shuffle(VOWELS.filter((v) => v !== t), r).slice(0, 2);
-    return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `A letra ${letterRead(t)} é a ${t}.` };
+    return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `Procure a letra ${t}.` };
   }
   if (lvl === 3) {
     const t = pick(COMMON, r);
     const others = shuffle(COMMON.filter((v) => v !== t), r).slice(0, 2);
-    return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `A letra ${letterRead(t)} é a ${t}.` };
+    return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `Procure a letra ${t}.` };
   }
   if (lvl === 4) {
     const t = pick(ALPHABET, r);
     if (r() < 0.5) {
       const others = shuffle(ALPHABET.filter((v) => v !== t), r).slice(0, 2);
-      return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `A letra ${letterRead(t)} é a ${t}.` };
+      return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `Procure a letra ${t}.` };
     }
     const low = t.toLowerCase();
     const others = shuffle(ALPHABET.filter((v) => v !== t), r).slice(0, 2).map((x) => x.toLowerCase());
@@ -206,7 +206,7 @@ const genLetras: Gen = (lvl, c) => {
   const set = pick(sets, r);
   const t = pick(set, r);
   const others = shuffle(set.filter((v) => v !== t), r).slice(0, 2);
-  return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `Olhe com calma. A letra ${letterRead(t)} é a ${t}.` };
+  return { say: `Qual é a letra ${letterRead(t)}?`, opts: shuffle([t, ...others], r).map((x) => o(x, x === t, letterRead(x))), hint: `Olhe com calma. Procure a letra ${t}.` };
 };
 
 const genSom: Gen = (lvl, c) => {
@@ -215,7 +215,7 @@ const genSom: Gen = (lvl, c) => {
     const w = pick(wordsFor(c, 3, 8), r);
     const ini = w.w[0];
     const pool = ALPHABET.filter((x) => x !== ini);
-    return { say: `Com qual letra começa a palavra ${w.w.toLowerCase()}?`, show: w.e, opts: shuffle([ini, ...shuffle(pool, r).slice(0, 2)], r).map((x) => o(x, x === ini, letterRead(x))), hint: `${w.w.toLowerCase()} começa com o som da letra ${letterRead(ini)}.` };
+    return { say: `Com qual letra começa a palavra ${w.w.toLowerCase()}?`, show: w.e, opts: shuffle([ini, ...shuffle(pool, r).slice(0, 2)], r).map((x) => o(x, x === ini, letterRead(x))), hint: `A palavra ${w.w.toLowerCase()} começa com a letra ${ini}.` };
   }
   if (lvl === 2) {
     const g = pick(RHYMES, r);

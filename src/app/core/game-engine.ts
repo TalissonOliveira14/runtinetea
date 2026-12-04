@@ -347,7 +347,7 @@ export class GameEngineService {
     const def = this.routine.room();
     this.speakStep(this.fmt(def.intro + ' '));
     // a roupa certa para o lugar: troca com mágica ao começar a fase (ex.: roupa de visita na casa da vovó)
-    if (this.outfit !== this.roomOutfit) window.setTimeout(() => this.setOutfit(this.roomOutfit, 'magic'), 1400);
+    if (this.outfit !== this.roomOutfit) window.setTimeout(() => this.setOutfit(this.roomOutfit, 'magic', true), 1400);
   }
 
   /** Sai da fase e volta ao mapa */
@@ -1105,7 +1105,7 @@ export class GameEngineService {
    * Troca de roupa. 'now' = na hora; 'burst' = na hora com brilho (usado dentro de uma ação);
    * 'magic' = o personagem gira e a roupa muda no meio, com estrelinhas e confete.
    */
-  public setOutfit(id: OutfitId, mode: 'now' | 'burst' | 'magic' = 'now'): void {
+  public setOutfit(id: OutfitId, mode: 'now' | 'burst' | 'magic' = 'now', quiet = false): void {
     if (mode === 'now') {
       this.showOutfit(id);
       return;
@@ -1118,7 +1118,7 @@ export class GameEngineService {
       this.magicTarget = id;
       this.magicT = 1.1;
     }
-    this.voice.speak(line, true);
+    if (!quiet) this.voice.speak(line, true);
   }
 
   private outfitFx(): void {

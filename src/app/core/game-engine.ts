@@ -431,6 +431,8 @@ export class GameEngineService {
   private speakStep(prefix: string): void {
     const t = this.stepText();
     if (!t) return;
+    this.markerT = 0;
+    this.updateMarkersVisual(0);
     this.voice.speak(prefix + t, true);
     const stepObj = this.routine.now();
     const kw = stepObj ? this.learning.keyword(stepObj.label) : null;
@@ -613,6 +615,55 @@ export class GameEngineService {
     this.guide.forEach((m) => (m.visible = false));
   }
 
+  private updateMarkersVisual(dt: number): void {
+    const cands = this.routine.candidates();
+    if (!this.routine.started() || !cands.length || this.routine.roomDone() || this.act || this.demoStep) {
+      this.hideMarkers();
+      return;
+    }
+    const steps = this.routine.room().steps;
+    const spokenStep = this.routine.now();
+    const spokenIdx = spokenStep ? steps.indexOf(spokenStep) : -1;
+    const activeList = spokenIdx >= 0 && cands.includes(spokenIdx) ? [spokenIdx] : cands;
+
+    this.markerT += dt;
+    while (this.markers.length < activeList.length) this.markers.push(this.makeMarker());
+    let nearest = -1;
+    let nearestD = Infinity;
+    this.markers.forEach((m, j) => {
+      const i = activeList[j];
+      if (i === undefined) {
+        m.g.visible = false;
+        return;
+      }
+      const st = steps[i];
+      m.g.visible = true;
+      m.g.position.set(st.x, 0.1, st.z);
+      m.arrow.position.y = 2.25 + Math.sin(this.markerT * 6 + j) * 0.32;
+      m.ring.scale.setScalar(1.15 + Math.sin(this.markerT * 7 + j) * 0.18);
+      const d = Math.hypot(this.root.position.x - st.x, this.root.position.z - st.z);
+      if (d < nearestD) {
+        nearestD = d;
+        nearest = i;
+      }
+    });
+
+    const tgt = nearest >= 0 ? steps[nearest] : undefined;
+    this.guide.forEach((g, k) => {
+      if (!tgt || nearestD < 0.75) {
+        g.visible = false;
+        return;
+      }
+      const f = ((k + (this.markerT * 1.4) % 1) / this.guide.length) % 1;
+      g.visible = true;
+      g.position.set(
+        this.root.position.x + (tgt.x - this.root.position.x) * f,
+        0.11,
+        this.root.position.z + (tgt.z - this.root.position.z) * f
+      );
+    });
+  }
+
   // ---------------------------------------------------------------- ROTINA E AÇÕES
 
   private updateRoutine(dt: number): void {
@@ -659,45 +710,7 @@ export class GameEngineService {
       return;
     }
 
-    const showMarker = true;
-    const showGuide = true;
-    this.markerT += dt;
-
-    while (this.markers.length < cands.length) this.markers.push(this.makeMarker());
-    let nearest = -1;
-    let nearestD = Infinity;
-    this.markers.forEach((m, j) => {
-      const i = cands[j];
-      if (i === undefined) {
-        m.g.visible = false;
-        return;
-      }
-      const st = steps[i];
-      m.g.visible = showMarker;
-      m.g.position.set(st.x, 0.08, st.z);
-      m.arrow.position.y = 2.35 + Math.sin(this.markerT * 5 + j) * 0.28;
-      m.ring.scale.setScalar(1.08 + Math.sin(this.markerT * 6 + j) * 0.14);
-      const d = Math.hypot(this.root.position.x - st.x, this.root.position.z - st.z);
-      if (d < nearestD) {
-        nearestD = d;
-        nearest = i;
-      }
-    });
-
-    const tgt = nearest >= 0 ? steps[nearest] : undefined;
-    this.guide.forEach((g, k) => {
-      if (!tgt || !showGuide || nearestD < 1.6) {
-        g.visible = false;
-        return;
-      }
-      const f = ((k + (this.markerT * 1.2) % 1) / this.guide.length) % 1;
-      g.visible = true;
-      g.position.set(
-        this.root.position.x + (tgt.x - this.root.position.x) * f,
-        0.09,
-        this.root.position.z + (tgt.z - this.root.position.z) * f
-      );
-    });
+    this.updateMarkersVisual(dt);
 
     if (!this.sleeping && !this.locked) {
       for (const i of cands) {

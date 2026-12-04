@@ -62,12 +62,9 @@ export class VoiceService {
     u.onend = end;
     u.onerror = end;
 
-    if (interrupt && (speechSynthesis.speaking || speechSynthesis.pending)) {
-      speechSynthesis.cancel();
-      window.setTimeout(() => speechSynthesis.speak(u), 15);
-    } else {
-      speechSynthesis.speak(u);
-    }
+    if (interrupt) speechSynthesis.cancel();
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    speechSynthesis.speak(u);
   }
 
   private storyTimer?: number;

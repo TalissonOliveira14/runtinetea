@@ -431,12 +431,12 @@ export class GameEngineService {
   private speakStep(prefix: string): void {
     const t = this.stepText();
     if (!t) return;
+    this.voice.speak(prefix + t, true);
     const stepObj = this.routine.now();
     const kw = stepObj ? this.learning.keyword(stepObj.label) : null;
-    const teachWord = kw
-      ? ` ${kw.word.toLowerCase()} começa com a letra ${letterRead(kw.first)}.`
-      : "";
-    this.voice.speak(prefix + t + teachWord, true);
+    if (kw) {
+      this.voice.speak(`${kw.word.toLowerCase()} começa com a letra ${letterRead(kw.first)}.`, false);
+    }
   }
 
   public togglePet(type: PetType): void {

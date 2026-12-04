@@ -145,7 +145,6 @@ export class LevelEndComponent implements OnDestroy {
     if (this.correctNow()) return;
     // dizer a opção escolhida ajuda a criança a ligar a figura com a palavra
     const said = this.optText(o);
-    if (said) this.voice.speak(said, false);
     this.chosen.set(i);
     if (o.correct) {
       this.correctNow.set(true);
@@ -153,8 +152,9 @@ export class LevelEndComponent implements OnDestroy {
       this.learning.record(this.q, this.wrongNow() + 1, Date.now() - this.qStart);
       if (this.q.skill) this.results.push({ skill: this.q.skill, ok: this.wrongNow() === 0 });
       if (this.wrongNow() === 0) this.right++;
-      this.voice.speak(this.fmt(['Isso mesmo, {nome}!', 'Muito bem!', 'Você acertou!'][Math.floor(Math.random() * 3)]));
-      window.setTimeout(() => this.nextQuestion(), 1800);
+      const praise = ['Isso mesmo, {nome}!', 'Muito bem!', 'Você acertou!'][Math.floor(Math.random() * 3)];
+      this.voice.speak(this.fmt(said ? `${said}! ${praise}` : praise), true);
+      window.setTimeout(() => this.nextQuestion(), 2300);
     } else {
       this.progress.logQuiz(false);
       this.wrongNow.update((v) => v + 1);

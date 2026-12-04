@@ -108,16 +108,7 @@ export class LearningService {
   }
 
   /** Uma frase curta, depois de cada etapa, que ensina uma letra, um número ou uma contagem */
-  stepTip(roomId: string, idx: number): string {
-    if (this.age() >= 8) return '';
-    const room = ROOMS.find((r) => r.id === roomId);
-    const st = room?.steps[idx];
-    if (!room || !st) return '';
-    const k = this.keyword(st.label);
-    const total = room.steps.length;
-    const kind = idx % 3;
-    if (kind === 1 || !k) return `Esse foi o passo ${NUM_NAMES[idx + 1] ?? idx + 1} de ${NUM_NAMES[total] ?? total}.`;
-    if (kind === 0) return `${k.word.toLowerCase()} começa com a letra ${letterRead(k.first)}.`;
-    return `A palavra ${k.word.toLowerCase()} tem ${NUM_NAMES[k.word.length] ?? k.word.length} letras.`;
+  stepTip(_roomId: string, _idx: number): string {
+    return "";
   }
 }

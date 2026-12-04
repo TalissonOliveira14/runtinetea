@@ -1,5 +1,6 @@
 import { Injectable, NgZone, signal, inject } from '@angular/core';
 import { LearningService } from './learning.service';
+import { letterRead } from './learning-data';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoutineService } from './routine.service';
@@ -344,7 +345,7 @@ export class GameEngineService {
     this.idleT = 0;
     this.reminders = 0;
     const def = this.routine.room();
-    this.voice.speak(this.fmt(def.intro + ' ') + this.stepText());
+    this.speakStep(this.fmt(def.intro + ' '));
     // a roupa certa para o lugar: troca com mágica ao começar a fase (ex.: roupa de visita na casa da vovó)
     if (this.outfit !== this.roomOutfit) window.setTimeout(() => this.setOutfit(this.roomOutfit, 'magic'), 1400);
   }
@@ -429,10 +430,13 @@ export class GameEngineService {
 
   private speakStep(prefix: string): void {
     const t = this.stepText();
+    if (!t) return;
     const stepObj = this.routine.now();
     const kw = stepObj ? this.learning.keyword(stepObj.label) : null;
-    const introLetter = kw && this.learning.age() < 8 ? `${kw.word.toLowerCase()} começa com a letra ${kw.first}. ` : "";
-    if (t) this.voice.speak(prefix + introLetter + t);
+    const teachWord = kw && this.learning.age() < 8
+      ? ` ${kw.word.toLowerCase()} começa com a letra ${letterRead(kw.first)}.`
+      : "";
+    this.voice.speak(prefix + t + teachWord, true);
   }
 
   public togglePet(type: PetType): void {

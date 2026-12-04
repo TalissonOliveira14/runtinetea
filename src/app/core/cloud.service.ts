@@ -204,7 +204,7 @@ export class CloudService {
       const { data, error } = await this.sb.from('family_data').select('data').eq('user_id', u.id).maybeSingle();
       if (error) throw error;
       const cloud = data?.data as CloudBlob | undefined;
-      if (cloud && cloud.savedAt > this.progress.savedAt) {
+      if (cloud && (cloud.children?.length || cloud.parent)) {
         this.progress.importBlob(cloud);
       } else if (this.progress.children().length) {
         await this.push(this.progress.exportBlob());

@@ -429,7 +429,10 @@ export class GameEngineService {
 
   private speakStep(prefix: string): void {
     const t = this.stepText();
-    if (t) this.voice.speak(prefix + t);
+    const stepObj = this.routine.now();
+    const kw = stepObj ? this.learning.keyword(stepObj.label) : null;
+    const introLetter = kw && this.learning.age() < 8 ? `${kw.word.toLowerCase()} começa com a letra ${kw.first}. ` : "";
+    if (t) this.voice.speak(prefix + introLetter + t);
   }
 
   public togglePet(type: PetType): void {

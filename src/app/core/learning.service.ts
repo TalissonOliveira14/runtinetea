@@ -103,8 +103,7 @@ export class LearningService {
     const k = this.keyword(st.label);
     if (!k) return null;
     const total = room.steps.length;
-    const say = `${k.word.toLowerCase()}. Começa com a letra ${letterRead(k.first)}. Esse é o passo ${NUM_NAMES[idx + 1] ?? idx + 1} de ${NUM_NAMES[total] ?? total}.`;
-    return { n: idx + 1, total, ...k, say };
+    return null;
   }
 
   /** Uma frase curta, depois de cada etapa, que ensina uma letra, um número ou uma contagem */

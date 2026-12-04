@@ -730,7 +730,7 @@ export class GameEngineService {
         const now = performance.now();
         if (now - this.hintAt < 6500) return;
         this.hintAt = now;
-        this.voice.speak(this.fmt(t), true);
+        this.voice.speak(this.fmt(t), false);
       },
       sfx: (n) => this.audio.sfx(n),
       splash: (x, z) => this.splashAt(x, z),
@@ -740,7 +740,7 @@ export class GameEngineService {
       popup: (e, x, y, z, size = 0.9) => this.fx.popup(e, new THREE.Vector3(x, y, z), 1.6, size),
       sparkle: (x, y, z) => this.fx.sparkle(new THREE.Vector3(x, y, z), 16),
       confetti: (x, z) => this.fx.confetti(x, 2.2, z, 80),
-      say: (t) => this.voice.speak(this.fmt(t), true),
+      say: (t) => this.voice.speak(this.fmt(t), false),
     });
   }
 
@@ -935,7 +935,7 @@ export class GameEngineService {
       discard: () => this.discardHeld(),
       lock: (v) => (this.locked = v),
       setLight: (f) => this.setLightFactor(f),
-      say: (t) => this.voice.speak(this.fmt(t), true),
+      say: (t) => this.voice.speak(this.fmt(t), false),
       reach: (side, target, w = 1) => {
         this.handReq[side] = target ? { p: target.clone(), w } : undefined;
       },
@@ -1118,7 +1118,7 @@ export class GameEngineService {
       this.magicTarget = id;
       this.magicT = 1.1;
     }
-    if (!quiet) this.voice.speak(line, true);
+    if (!quiet) this.voice.speak(line, false);
   }
 
   private outfitFx(): void {

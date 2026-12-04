@@ -128,6 +128,21 @@ export class VoiceService {
     this.cancel();
   }
 
+  whenIdle(maxWaitMs = 6500): Promise<void> {
+    if (!this.enabled() || !this.supported()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const start = Date.now();
+      const check = () => {
+        if ((!speechSynthesis.speaking && !speechSynthesis.pending && !this.speaking()) || Date.now() - start >= maxWaitMs) {
+          resolve();
+        } else {
+          window.setTimeout(check, 120);
+        }
+      };
+      window.setTimeout(check, 150);
+    });
+  }
+
   cancel(): void {
     if (this.supported()) speechSynthesis.cancel();
   }

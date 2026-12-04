@@ -895,18 +895,28 @@ export class GameEngineService {
       const roomFinished = this.routine.completeStep(a.idx);
       if (!roomFinished) {
         const praise = PRAISES[Math.floor(Math.random() * PRAISES.length)];
-        const tip = this.learning.stepTip(this.routine.room().id, a.idx);
-        window.setTimeout(() => this.speakStep(this.fmt(praise) + ' ' + tip + ' '), 900);
+        void this.voice.whenIdle().then(() => {
+          if (this.routine.screen() === 'play' && !this.routine.roomDone()) {
+            this.speakStep(this.fmt(praise) + ' ');
+          }
+        });
         return;
       }
-      this.audio.sfx('fanfare');
-      window.setTimeout(() => this.audio.sfx('applause'), 500);
-      window.setTimeout(() => this.audio.sfx('tada'), 1200);
-      this.voice.speak(this.fmt(`Parabéns, {nome}! Você terminou: ${roomName}.`));
       const p = this.root.position;
       this.fx.confetti(p.x, 1.5, p.z, 110);
-      window.setTimeout(() => this.fx.confetti(p.x, 1.5, p.z, 80), 700);
-      window.setTimeout(() => this.ngZone.run(() => this.routine.screen.set('end')), ROOM_CHANGE_DELAY);
+      void this.voice.whenIdle().then(() => {
+        if (this.routine.screen() !== 'play') return;
+        this.audio.sfx('fanfare');
+        window.setTimeout(() => this.audio.sfx('applause'), 500);
+        window.setTimeout(() => this.audio.sfx('tada'), 1200);
+        this.voice.speak(this.fmt(`Parabéns, {nome}! Você terminou: ${roomName}.`), true);
+        this.fx.confetti(p.x, 1.5, p.z, 80);
+        void this.voice.whenIdle(5000).then(() => {
+          window.setTimeout(() => this.ngZone.run(() => {
+            if (this.routine.screen() === 'play') this.routine.screen.set('end');
+          }), 600);
+        });
+      });
     });
   }
 

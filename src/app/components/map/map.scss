@@ -6,41 +6,76 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
 }
 
 header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-bottom: 8px;
-  .hello { font-size: 1.5rem; font-weight: 900; color: #1e1b4b; flex: 1 1 auto; }
-  .chips { display: flex; gap: 8px; span { background: #fff; border-radius: 14px; padding: 6px 12px; font-weight: 800; color: #1e293b; } }
-  .acts { display: flex; gap: 8px; }
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  .hello { font-size: clamp(1.25rem, 4vw, 1.65rem); font-weight: 900; color: #1e1b4b; flex: 1 1 auto; min-width: 160px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; span { background: rgba(255,255,255,0.95); border-radius: 14px; padding: 5px 10px; font-size: 0.9rem; font-weight: 800; color: #1e293b; box-shadow: 0 2px 6px rgba(0,0,0,0.08); } }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+  }
   .acts button {
-    width: 48px; height: 48px; border-radius: 50%; border: none; font-size: 1.4rem; background: #fff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); cursor: pointer;
+    width: 44px; height: 44px; border-radius: 50%; border: none; font-size: 1.3rem; background: #fff;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.16); cursor: pointer; transition: transform 0.15s ease;
+    &:hover { transform: scale(1.06); }
     &.calm { background: #bae6fd; }
+  }
+  @media (min-width: 820px) {
+    .acts { width: auto; justify-content: flex-end; }
   }
 }
 
-.scroll { flex: 1; overflow-y: auto; touch-action: pan-y; padding-bottom: 12px; }
+.pills, .today, .plan { width: 100%; box-sizing: border-box; }
 
-section { margin-bottom: 14px; }
-h2 { margin: 6px 4px 8px; color: #1e1b4b; font-size: 1.15rem; }
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  padding: 2px 2px 18px;
+}
 
-.levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+section {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 24px;
+  padding: 12px 14px 16px;
+  margin-bottom: 14px;
+  backdrop-filter: blur(4px);
+}
+h2 { margin: 2px 4px 10px; color: #1e1b4b; font-size: 1.15rem; font-weight: 900; }
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+}
 
 .lvl {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 12px 8px; border-radius: 22px; border: 3px solid #fff; background: #fff; cursor: pointer;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
-  .ic { font-size: 2.4rem; }
-  b { font-size: 0.95rem; color: #1e293b; text-align: center; }
-  .st i { font-style: normal; font-size: 1.2rem; color: #cbd5e1; &.on { color: #facc15; text-shadow: 0 1px 0 #ca8a04; } }
-  &:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18); }
-  &.locked { filter: grayscale(0.9); opacity: 0.6; }
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 14px 10px; border-radius: 22px; border: 3px solid #fff; background: #fff; cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.14); transition: transform 0.15s ease;
+  .ic { font-size: 2.5rem; line-height: 1.1; }
+  b { font-size: 0.95rem; color: #1e293b; text-align: center; line-height: 1.2; }
+  .st i { font-style: normal; font-size: 1.15rem; color: #cbd5e1; &.on { color: #facc15; text-shadow: 0 1px 0 #ca8a04; } }
+  &:hover { transform: translateY(-2px); }
+  &:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.14); }
+  &.locked { filter: grayscale(0.85); opacity: 0.65; }
 }
 
 .modal { @include overlay(rgba(30, 27, 75, 0.55)); }

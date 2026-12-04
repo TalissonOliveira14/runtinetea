@@ -433,7 +433,7 @@ export class GameEngineService {
     if (!t) return;
     const stepObj = this.routine.now();
     const kw = stepObj ? this.learning.keyword(stepObj.label) : null;
-    const teachWord = kw && this.learning.age() < 8
+    const teachWord = kw
       ? ` ${kw.word.toLowerCase()} começa com a letra ${letterRead(kw.first)}.`
       : "";
     this.voice.speak(prefix + t + teachWord, true);

@@ -659,9 +659,8 @@ export class GameEngineService {
       return;
     }
 
-    const lvl = this.progress.profile().prompt;
-    const showMarker = lvl >= 2 || (lvl === 1 && this.idleT > 6) || (lvl === 0 && this.idleT > 18);
-    const showGuide = lvl >= 3 || this.idleT > 10;
+    const showMarker = true;
+    const showGuide = true;
     this.markerT += dt;
 
     while (this.markers.length < cands.length) this.markers.push(this.makeMarker());
@@ -676,8 +675,8 @@ export class GameEngineService {
       const st = steps[i];
       m.g.visible = showMarker;
       m.g.position.set(st.x, 0.08, st.z);
-      m.arrow.position.y = 2.3 + Math.sin(this.markerT * 4 + j) * 0.2;
-      m.ring.scale.setScalar(1 + Math.sin(this.markerT * 5 + j) * 0.06);
+      m.arrow.position.y = 2.35 + Math.sin(this.markerT * 5 + j) * 0.28;
+      m.ring.scale.setScalar(1.08 + Math.sin(this.markerT * 6 + j) * 0.14);
       const d = Math.hypot(this.root.position.x - st.x, this.root.position.z - st.z);
       if (d < nearestD) {
         nearestD = d;
